@@ -212,8 +212,7 @@ async function api(path,method="GET",data=null){
  if(data) options.body=JSON.stringify(data);
  const response=await fetch("/api/"+path,options);
  const result=await response.json();
- if(!response.ok) throw new Error(result.error||"אירעה שגיאה");
- return result;
+if(!response.ok) throw new Error(result.details ? result.error+" – "+result.details : result.error||"אירעה שגיאה"); return result;
 }
 async function register(){
  const name=document.getElementById("regName").value.trim();
