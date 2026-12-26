@@ -1,4 +1,3 @@
-
 const HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
   "Access-Control-Allow-Origin": "*",
@@ -193,59 +192,109 @@ let currentPlayer = null;
 function showMessage(text){
  document.getElementById("message").textContent=text;
 }
+
+const BLOCKED_USERNAME_WORDS = [
+ "idiot","stupid","fool",
+ "\\u05d8\\u05d9\\u05e4\\u05e9",
+ "\\u05de\\u05d8\\u05d5\\u05de\\u05d8\\u05dd",
+ "\\u05d0\\u05e4\\u05e1",
+ "\\u05e0\\u05d0\\u05e6\\u05d9"
+];
+
+function usernameHasBlockedWord(name){
+ const normalized=name.normalize("NFKC").toLowerCase().replace(/[\\s\\p{P}\\p{S}_-]+/gu,"");
+ return BLOCKED_USERNAME_WORDS.some(word=>
+  normalized.includes(word.normalize("NFKC").toLowerCase().replace(/[\\s\\p{P}\\p{S}_-]+/gu,""))
+ );
+}
+
 function showGameMessage(text){
  document.getElementById("gameMessage").textContent=text;
 }
+
 function showLogin(){
  document.getElementById("register").classList.add("hidden");
  document.getElementById("login").classList.remove("hidden");
  showMessage("");
 }
+
 function showRegister(){
  document.getElementById("login").classList.add("hidden");
  document.getElementById("register").classList.remove("hidden");
  showMessage("");
 }
+
 async function api(path,method="GET",data=null){
  const options={method,headers:{"Content-Type":"application/json"}};
  if(token) options.headers.Authorization="Bearer "+token;
  if(data) options.body=JSON.stringify(data);
  const response=await fetch("/api/"+path,options);
  const result=await response.json();
-if(!response.ok) throw new Error(result.details ? result.error+" – "+result.details : result.error||"אירעה שגיאה"); return result;
+ if(!response.ok) throw new Error(result.details ? result.error+" – "+result.details : result.error||"אירעה שגיאה");
+ return result;
 }
+
 async function register(){
  const name=document.getElementById("regName").value.trim();
  const pass=document.getElementById("regPass").value;
  const pass2=document.getElementById("regPass2").value;
- if(name.length<3){showMessage("שם המשתמש חייב להכיל לפחות 3 תווים");return;}
- if(pass.length<10){showMessage("הסיסמה חייבת להכיל לפחות 10 תווים");return;}
- if(pass!==pass2){showMessage("הסיסמאות אינן זהות");return;}
+
+ if(!/^[\\p{L}\\p{N}]+(?: [\\p{L}\\p{N}]+)*$/u.test(name) || name.length<3 || name.length>20){
+  showMessage("שם המשתמש חייב להכיל 3 עד 20 אותיות או מספרים, עם רווחים בין מילים");
+  return;
+ }
+
+ if(usernameHasBlockedWord(name)){
+  showMessage("שם המשתמש מכיל מילה שאינה מותרת");
+  return;
+ }
+
+ if([...pass].length<4 || [...pass].length>20){
+  showMessage("הסיסמה חייבת להכיל 4 עד 20 תווים");
+  return;
+ }
+
+ if(pass!==pass2){
+  showMessage("הסיסמאות אינן זהות");
+  return;
+ }
+
  try{
   const result=await api("register","POST",{name,password:pass});
   token=result.token;
   localStorage.setItem("telaviv_token",token);
   await loadGame();
- }catch(e){showMessage(e.message);}
+ }catch(e){
+  showMessage(e.message);
+ }
 }
+
 async function login(){
  const name=document.getElementById("loginName").value.trim();
  const pass=document.getElementById("loginPass").value;
+
  try{
   const result=await api("login","POST",{name,password:pass});
   token=result.token;
   localStorage.setItem("telaviv_token",token);
   await loadGame();
- }catch(e){showMessage(e.message);}
+ }catch(e){
+  showMessage(e.message);
+ }
 }
+
 async function logout(){
- try{await api("logout","POST",{});}catch(e){}
+ try{
+  await api("logout","POST",{});
+ }catch(e){}
+
  token="";
  localStorage.removeItem("telaviv_token");
  document.getElementById("game").classList.add("hidden");
  document.getElementById("auth").classList.remove("hidden");
  showRegister();
 }
+
 async function loadGame(){
  try{
   const result=await api("me");
@@ -264,10 +313,12 @@ async function loadGame(){
   showMessage("יש להתחבר מחדש");
  }
 }
+
 async function loadWorld(){
  const result=await api("world");
  const places=document.getElementById("places");
  places.innerHTML="";
+
  result.places.forEach(p=>{
   const div=document.createElement("div");
   div.className="place";
@@ -279,8 +330,10 @@ async function loadWorld(){
   div.append(title,button);
   places.appendChild(div);
  });
+
  const npcs=document.getElementById("npcs");
  npcs.innerHTML="";
+
  result.virtualPeople.forEach(n=>{
   const div=document.createElement("div");
   div.className="place";
@@ -295,27 +348,37 @@ async function loadWorld(){
   npcs.appendChild(div);
  });
 }
+
 async function move(placeId){
  try{
   const result=await api("action","POST",{type:"move",placeId});
   showGameMessage(result.message);
   await loadGame();
- }catch(e){showGameMessage(e.message);}
+ }catch(e){
+  showGameMessage(e.message);
+ }
 }
+
 async function work(){
  try{
   const result=await api("action","POST",{type:"work"});
   showGameMessage(result.message);
   await loadGame();
- }catch(e){showGameMessage(e.message);}
+ }catch(e){
+  showGameMessage(e.message);
+ }
 }
+
 async function buyFood(){
  try{
   const result=await api("action","POST",{type:"buy_food"});
   showGameMessage(result.message);
   await loadGame();
- }catch(e){showGameMessage(e.message);}
+ }catch(e){
+  showGameMessage(e.message);
+ }
 }
+
 async function talk(npcId,choiceId){
  try{
   const result=await api("chat","POST",{npcId,choiceId});
@@ -324,6 +387,7 @@ async function talk(npcId,choiceId){
   const reply=document.createElement("p");
   reply.textContent=result.npc+": "+result.reply;
   area.appendChild(reply);
+
   result.options.forEach(option=>{
    const button=document.createElement("button");
    button.className="secondary";
@@ -331,8 +395,11 @@ async function talk(npcId,choiceId){
    button.onclick=()=>talk(npcId,option.id);
    area.appendChild(button);
   });
- }catch(e){showGameMessage(e.message);}
+ }catch(e){
+  showGameMessage(e.message);
+ }
 }
+
 if(token) loadGame();
 </script>
 </body>
@@ -394,7 +461,7 @@ async function verifyPassword(password,salt,expected){
 
 async function getPlayer(request,db){
   const token=request.headers.get("Authorization")
-    ?.replace(/^Bearer\s+/i,"");
+    ?.replace(/^Bearer\\s+/i,"");
 
   if(!token) return null;
 
@@ -415,6 +482,28 @@ const chatOptions={
   city:["מה דעתך על העיר?","לאן אתה הולך עכשיו?","יש כאן הרבה מקומות מעניינים."],
   bye:["להתראות!","שיהיה לך יום טוב!","נתראה בפעם הבאה!"]
 };
+
+const BLOCKED_USERNAME_WORDS = [
+  "idiot",
+  "stupid",
+  "fool",
+  "טיפש",
+  "מטומטם",
+  "אפס",
+  "נאצי"
+];
+
+function usernameHasBlockedWord(name){
+  const normalized=String(name).normalize("NFKC").toLowerCase()
+    .replace(/[\\s\\p{P}\\p{S}_-]+/gu,"");
+
+  return BLOCKED_USERNAME_WORDS.some(word=>
+    normalized.includes(
+      word.normalize("NFKC").toLowerCase()
+        .replace(/[\\s\\p{P}\\p{S}_-]+/gu,"")
+    )
+  );
+}
 
 async function handle(request,env){
   if(request.method==="OPTIONS"){
@@ -459,15 +548,20 @@ async function handle(request,env){
       const name=String(body.name||"").trim();
       const password=String(body.password||"");
 
-      if(!/^[\p{L}\p{N}_-]{3,20}$/u.test(name)){
+      if(!/^[\\p{L}\\p{N}]+(?: [\\p{L}\\p{N}]+)*$/u.test(name) ||
+         name.length<3 || name.length>20){
         return json({
-          error:"שם המשתמש חייב להכיל 3 עד 20 אותיות, מספרים או _ -"
+          error:"שם המשתמש חייב להכיל 3 עד 20 אותיות או מספרים, עם רווחים בין מילים"
         },400);
       }
 
-      if(password.length<10 || password.length>128){
+      if(usernameHasBlockedWord(name)){
+        return json({error:"שם המשתמש מכיל מילה שאינה מותרת"},400);
+      }
+
+      if([...password].length<4 || [...password].length>20){
         return json({
-          error:"הסיסמה חייבת להכיל 10 עד 128 תווים"
+          error:"הסיסמה חייבת להכיל 4 עד 20 תווים"
         },400);
       }
 
@@ -541,7 +635,7 @@ async function handle(request,env){
 
   if(path==="/api/logout" && request.method==="POST"){
     const token=request.headers.get("Authorization")
-      ?.replace(/^Bearer\s+/i,"");
+      ?.replace(/^Bearer\\s+/i,"");
 
     if(token){
       await env.DB.prepare(
