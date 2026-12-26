@@ -1,0 +1,200 @@
+
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tel Aviv Life</title>
+
+  <link rel="stylesheet"
+    href="https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.css">
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #101820;
+      color: white;
+      overflow: hidden;
+    }
+
+    #map {
+      position: absolute;
+      inset: 0;
+    }
+
+    .topbar {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      left: 12px;
+      z-index: 5;
+      background: #14212beF;
+      padding: 13px;
+      border-radius: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo {
+      font-size: 19px;
+      font-weight: bold;
+    }
+
+    .subtitle {
+      font-size: 11px;
+      color: #b8c8d5;
+      margin-top: 4px;
+    }
+
+    .controls {
+      position: absolute;
+      z-index: 5;
+      bottom: 35px;
+      right: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 9px;
+      padding: 12px 15px;
+      background: #1976d2;
+      color: white;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #125ca5;
+    }
+
+    .status {
+      position: absolute;
+      z-index: 5;
+      bottom: 12px;
+      left: 12px;
+      background: #14212beF;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+
+    #loading {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 10;
+      background: #101820;
+      font-size: 19px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="loading">טוען את תל אביב...</div>
+
+  <div id="map"></div>
+
+  <div class="topbar">
+    <div>
+      <div class="logo">TEL AVIV LIFE</div>
+      <div class="subtitle">העולם שלך מתחיל כאן</div>
+    </div>
+    <div>תל אביב 🇮🇱</div>
+  </div>
+
+  <div class="controls">
+    <button id="threeD">תצוגת תלת־ממד</button>
+    <button id="topView">מבט מלמעלה</button>
+    <button id="rotate">סיבוב 360°</button>
+    <button id="stop">עצור סיבוב</button>
+  </div>
+
+  <div class="status">
+    TEL AVIV LIFE | גרסת פיתוח 0.1
+  </div>
+
+  <script type="module">
+    import * as maplibregl from
+      "https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.mjs";
+
+    const map = new maplibregl.Map({
+      container: "map",
+      style: "https://tiles.openfreemap.org/styles/liberty",
+      center: [34.7818, 32.0853],
+      zoom: 15,
+      pitch: 60,
+      bearing: -20,
+      maxPitch: 85,
+      antialias: true
+    });
+
+    map.addControl(
+      new maplibregl.NavigationControl({
+        visualizePitch: true
+      }),
+      "bottom-left"
+    );
+
+    map.addControl(
+      new maplibregl.ScaleControl(),
+      "bottom-left"
+    );
+
+    let rotating = false;
+
+    map.on("load", () => {
+      document.getElementById("loading").style.display = "none";
+    });
+
+    map.on("error", (event) => {
+      console.error("Map error:", event.error);
+    });
+
+    document.getElementById("threeD").onclick = () => {
+      map.easeTo({
+        pitch: 65,
+        zoom: 16,
+        duration: 1200
+      });
+    };
+
+    document.getElementById("topView").onclick = () => {
+      rotating = false;
+      map.easeTo({
+        pitch: 0,
+        bearing: 0,
+        duration: 1200
+      });
+    };
+
+    document.getElementById("rotate").onclick = () => {
+      rotating = true;
+
+      map.rotateTo(
+        map.getBearing() + 360,
+        { duration: 8000 }
+      ).then(() => {
+        rotating = false;
+      });
+    };
+
+    document.getElementById("stop").onclick = () => {
+      rotating = false;
+      map.stop();
+    };
+  </script>
+
+</body>
+</html>
