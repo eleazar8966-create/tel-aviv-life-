@@ -68,7 +68,7 @@ CREATE TABLE IF NOT EXISTS city_actions (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-INSERT OR IGNORE INTO city_places VALUES
+INSERT OR IGNORE INTO city_places (id,name,type,location) VALUES
 ('center','כיכר העיר','public','מרכז תל אביב'),
 ('market','השוק העירוני','shop','מרכז תל אביב'),
 ('station','התחנה המרכזית','transport','דרום העיר'),
@@ -88,23 +88,28 @@ INSERT OR IGNORE INTO npcs
 `;
 
 const json = (data, status = 200) =>
-  new Response(JSON.stringify(data), { status, headers: HEADERS });
+  new Response(JSON.stringify(data), {
+    status,
+    headers: HEADERS
+  });
 
 async function initialize(db) {
   await db.exec(SCHEMA);
 }
 
 async function getPlayer(request, db) {
-  const token = request.headers.get("Authorization")?.replace("Bearer ", "");
+  const token = request.headers
+    .get("Authorization")
+    ?.replace(/^Bearer\s+/i, "");
+
   if (!token) return null;
 
-  const result = await db.prepare(`
-    SELECT players.* FROM players
+  return await db.prepare(`
+    SELECT players.*
+    FROM players
     JOIN sessions ON sessions.player_id = players.id
     WHERE sessions.token = ?
   `).bind(token).first();
-
-  return result || null;
 }
 
 const chatOptions = {
@@ -116,57 +121,91 @@ const chatOptions = {
 
 async function handle(request, env) {
   if (request.method === "OPTIONS") {
-    return new Response(null, { headers: HEADERS });
+    return new Response(null, { status: 204, headers: HEADERS });
   }
 
-  if (!env.DB) return json({ error: "מסד הנתונים DB לא מחובר" }, 500);
-
-  await initialize(env.DB);
+  if (!env.DB) {
+    return json({ error: "מסד הנתונים DB לא מחובר" }, 500);
+  }
 
   const url = new URL(request.url);
   const path = url.pathname;
 
-  if (path === "/api/health") {
-    return json({ status: "פעיל", project: "TEL AVIV LIFE" });
+  if (path === "/api/health" && request.method === "GET") {
+    try {
+      await initialize(env.DB);
+      return json({
+        status: "פעיל",
+        project: "TEL AVIV LIFE",
+        database: "מחובר"
+      });
+    } catch (error) {
+      return json({
+        error: "שגיאה במסד הנתונים",
+        details: error.message
+      }, 500);
+    }
+  }
+
+  try {
+    await initialize(env.DB);
+  } catch (error) {
+    return json({
+      error: "שגיאה באתחול מסד הנתונים",
+      details: error.message
+    }, 500);
   }
 
   if (path === "/api/register" && request.method === "POST") {
-    const body = await request.json();
-    const name = String(body.name || "").trim();
+    try {
+      const body = await request.json();
+      const name = String(body.name || "").trim();
 
-    if (name.length < 2 || name.length > 20) {
-      return json({ error: "השם חייב להכיל 2 עד 20 תווים" }, 400);
+      if (name.length < 2 || name.length > 20) {
+        return json({ error: "השם חייב להכיל 2 עד 20 תווים" }, 400);
+      }
+
+      const id = crypto.randomUUID();
+      const token = crypto.randomUUID() + crypto.randomUUID();
+
+      await env.DB.prepare(`
+        INSERT INTO players (id,name,money,location)
+        VALUES (?,?,5000,'center')
+      `).bind(id, name).run();
+
+      await env.DB.prepare(`
+        INSERT INTO sessions (token,player_id)
+        VALUES (?,?)
+      `).bind(token, id).run();
+
+      await env.DB.prepare(`
+        INSERT INTO properties (id,owner_id,name,type)
+        VALUES (?,?,?,'home')
+      `).bind(crypto.randomUUID(), id, "הבית הראשון של " + name).run();
+
+      return json({
+        message: "ברוך הבא לעיר!",
+        token,
+        player: {
+          id,
+          name,
+          money: 5000,
+          location: "center"
+        }
+      });
+    } catch (error) {
+      return json({ error: "שגיאה בהרשמה", details: error.message }, 500);
     }
-
-    const id = crypto.randomUUID();
-    const token = crypto.randomUUID() + crypto.randomUUID();
-
-    await env.DB.prepare(`
-      INSERT INTO players (id,name,money,location)
-      VALUES (?,?,5000,'center')
-    `).bind(id, name).run();
-
-    await env.DB.prepare(`
-      INSERT INTO sessions (token,player_id) VALUES (?,?)
-    `).bind(token, id).run();
-
-    await env.DB.prepare(`
-      INSERT INTO properties (id,owner_id,name,type)
-      VALUES (?,?,?,'home')
-    `).bind(crypto.randomUUID(), id, "הבית הראשון של " + name).run();
-
-    return json({
-      message: "ברוך הבא לעיר!",
-      token,
-      player: { id, name, money: 5000, location: "center" }
-    });
   }
 
   const player = await getPlayer(request, env.DB);
-  if (!player) return json({ error: "יש להירשם או להתחבר תחילה" }, 401);
 
-  if (path === "/api/me") {
-    const home = await env.DB.prepare(
+  if (!player) {
+    return json({ error: "יש להירשם או להתחבר תחילה" }, 401);
+  }
+
+  if (path === "/api/me" && request.method === "GET") {
+    const homes = await env.DB.prepare(
       "SELECT * FROM properties WHERE owner_id=?"
     ).bind(player.id).all();
 
@@ -174,10 +213,14 @@ async function handle(request, env) {
       "SELECT * FROM inventory WHERE player_id=?"
     ).bind(player.id).all();
 
-    return json({ player, homes: home.results, inventory: items.results });
+    return json({
+      player,
+      homes: homes.results,
+      inventory: items.results
+    });
   }
 
-  if (path === "/api/world") {
+  if (path === "/api/world" && request.method === "GET") {
     const places = await env.DB.prepare(
       "SELECT * FROM city_places"
     ).all();
@@ -207,11 +250,18 @@ async function handle(request, env) {
         "SELECT * FROM city_places WHERE id=?"
       ).bind(String(body.placeId || "")).first();
 
-      if (!place) return json({ error: "המקום לא נמצא" }, 404);
+      if (!place) {
+        return json({ error: "המקום לא נמצא" }, 404);
+      }
 
       await env.DB.prepare(
         "UPDATE players SET location=? WHERE id=?"
       ).bind(place.id, player.id).run();
+
+      await env.DB.prepare(`
+        INSERT INTO city_actions (player_id,action,details)
+        VALUES (?,?,?)
+      `).bind(player.id, "move", place.id).run();
 
       return json({ message: "הגעת אל " + place.name });
     }
@@ -223,12 +273,23 @@ async function handle(request, env) {
         "UPDATE players SET money=money+? WHERE id=?"
       ).bind(salary, player.id).run();
 
-      return json({ message: "עבדת וקיבלת 250 שקלים", earned: salary });
+      await env.DB.prepare(`
+        INSERT INTO city_actions (player_id,action,details)
+        VALUES (?,?,?)
+      `).bind(player.id, "work", String(salary)).run();
+
+      return json({
+        message: "עבדת וקיבלת 250 שקלים",
+        earned: salary
+      });
     }
 
     if (body.type === "buy_food") {
       const price = 30;
-      if (player.money < price) return json({ error: "אין מספיק כסף" }, 400);
+
+      if (player.money < price) {
+        return json({ error: "אין מספיק כסף" }, 400);
+      }
 
       await env.DB.prepare(
         "UPDATE players SET money=money-? WHERE id=?"
@@ -238,6 +299,11 @@ async function handle(request, env) {
         INSERT INTO inventory (player_id,item,quantity)
         VALUES (?,'ארוחת אוכל',1)
       `).bind(player.id).run();
+
+      await env.DB.prepare(`
+        INSERT INTO city_actions (player_id,action,details)
+        VALUES (?,?,?)
+      `).bind(player.id, "buy_food", String(price)).run();
 
       return json({ message: "קנית אוכל", price });
     }
@@ -254,10 +320,15 @@ async function handle(request, env) {
       "SELECT * FROM npcs WHERE id=?"
     ).bind(npcId).first();
 
-    if (!npc) return json({ error: "הדמות לא נמצאה" }, 404);
+    if (!npc) {
+      return json({ error: "הדמות לא נמצאה" }, 404);
+    }
 
     const choices = chatOptions[choiceId];
-    if (!choices) return json({ error: "אפשרות שיחה לא מוכרת" }, 400);
+
+    if (!choices) {
+      return json({ error: "אפשרות שיחה לא מוכרת" }, 400);
+    }
 
     const previous = await env.DB.prepare(`
       SELECT choice_id FROM chat_history
@@ -270,7 +341,15 @@ async function handle(request, env) {
         reply: "בוא נדבר על משהו אחר.",
         options: Object.keys(chatOptions)
           .filter(key => key !== choiceId)
-          .map(key => ({ id: key, label: key }))
+          .map(key => ({
+            id: key,
+            label: {
+              hello: "ברכות",
+              work: "עבודה",
+              city: "העיר",
+              bye: "להיפרד"
+            }[key]
+          }))
       });
     }
 
