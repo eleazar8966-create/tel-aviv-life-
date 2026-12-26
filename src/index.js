@@ -139,6 +139,7 @@ button.green{background:#16834a}
 <p>כבר יש לך חשבון?</p>
 <button class="secondary" onclick="showLogin()">כניסה לחשבון</button>
 </div>
+
 <div id="login" class="hidden">
 <h2>כניסה לחשבון</h2>
 <input id="loginName" placeholder="שם משתמש">
@@ -146,6 +147,7 @@ button.green{background:#16834a}
 <button onclick="login()">כניסה</button>
 <button class="secondary" onclick="showRegister()">יצירת חשבון חדש</button>
 </div>
+
 <div id="message"></div>
 </div>
 
@@ -181,6 +183,7 @@ button.green{background:#16834a}
 <div id="npcs" class="grid"></div>
 <div id="chat"></div>
 </div>
+
 <div id="gameMessage"></div>
 </div>
 </main>
@@ -194,7 +197,9 @@ function showMessage(text){
 }
 
 const BLOCKED_USERNAME_WORDS = [
- "idiot","stupid","fool",
+ "idiot",
+ "stupid",
+ "fool",
  "\\u05d8\\u05d9\\u05e4\\u05e9",
  "\\u05de\\u05d8\\u05d5\\u05de\\u05d8\\u05dd",
  "\\u05d0\\u05e4\\u05e1",
@@ -202,9 +207,14 @@ const BLOCKED_USERNAME_WORDS = [
 ];
 
 function usernameHasBlockedWord(name){
- const normalized=name.normalize("NFKC").toLowerCase().replace(/[\\s\\p{P}\\p{S}_-]+/gu,"");
+ const normalized=name.normalize("NFKC").toLowerCase()
+  .replace(/[\\s\\p{P}\\p{S}_-]+/gu,"");
+
  return BLOCKED_USERNAME_WORDS.some(word=>
-  normalized.includes(word.normalize("NFKC").toLowerCase().replace(/[\\s\\p{P}\\p{S}_-]+/gu,""))
+  normalized.includes(
+   word.normalize("NFKC").toLowerCase()
+    .replace(/[\\s\\p{P}\\p{S}_-]+/gu,"")
+  )
  );
 }
 
@@ -225,12 +235,30 @@ function showRegister(){
 }
 
 async function api(path,method="GET",data=null){
- const options={method,headers:{"Content-Type":"application/json"}};
- if(token) options.headers.Authorization="Bearer "+token;
- if(data) options.body=JSON.stringify(data);
+ const options={
+  method,
+  headers:{"Content-Type":"application/json"}
+ };
+
+ if(token){
+  options.headers.Authorization="Bearer "+token;
+ }
+
+ if(data){
+  options.body=JSON.stringify(data);
+ }
+
  const response=await fetch("/api/"+path,options);
  const result=await response.json();
- if(!response.ok) throw new Error(result.details ? result.error+" – "+result.details : result.error||"אירעה שגיאה");
+
+ if(!response.ok){
+  throw new Error(
+   result.details
+    ? result.error+" – "+result.details
+    : result.error||"אירעה שגיאה"
+  );
+ }
+
  return result;
 }
 
@@ -239,7 +267,11 @@ async function register(){
  const pass=document.getElementById("regPass").value;
  const pass2=document.getElementById("regPass2").value;
 
- if(!/^[\\p{L}\\p{N}]+(?: [\\p{L}\\p{N}]+)*$/u.test(name) || name.length<3 || name.length>20){
+ if(
+  !/^[\\p{L}\\p{N}]+(?: [\\p{L}\\p{N}]+)*$/u.test(name) ||
+  [...name].length<3 ||
+  [...name].length>20
+ ){
   showMessage("שם המשתמש חייב להכיל 3 עד 20 אותיות או מספרים, עם רווחים בין מילים");
   return;
  }
@@ -260,9 +292,14 @@ async function register(){
  }
 
  try{
-  const result=await api("register","POST",{name,password:pass});
+  const result=await api("register","POST",{
+   name,
+   password:pass
+  });
+
   token=result.token;
   localStorage.setItem("telaviv_token",token);
+
   await loadGame();
  }catch(e){
   showMessage(e.message);
@@ -274,9 +311,14 @@ async function login(){
  const pass=document.getElementById("loginPass").value;
 
  try{
-  const result=await api("login","POST",{name,password:pass});
+  const result=await api("login","POST",{
+   name,
+   password:pass
+  });
+
   token=result.token;
   localStorage.setItem("telaviv_token",token);
+
   await loadGame();
  }catch(e){
   showMessage(e.message);
@@ -290,43 +332,55 @@ async function logout(){
 
  token="";
  localStorage.removeItem("telaviv_token");
+
  document.getElementById("game").classList.add("hidden");
  document.getElementById("auth").classList.remove("hidden");
+
  showRegister();
 }
 
 async function loadGame(){
  try{
   const result=await api("me");
+
   currentPlayer=result.player;
+
   document.getElementById("auth").classList.add("hidden");
   document.getElementById("game").classList.remove("hidden");
+
   document.getElementById("playerName").textContent=currentPlayer.name;
   document.getElementById("money").textContent=currentPlayer.money;
   document.getElementById("location").textContent=currentPlayer.location;
+
   await loadWorld();
  }catch(e){
   token="";
   localStorage.removeItem("telaviv_token");
+
   document.getElementById("game").classList.add("hidden");
   document.getElementById("auth").classList.remove("hidden");
+
   showMessage("יש להתחבר מחדש");
  }
 }
 
 async function loadWorld(){
  const result=await api("world");
+
  const places=document.getElementById("places");
  places.innerHTML="";
 
  result.places.forEach(p=>{
   const div=document.createElement("div");
   div.className="place";
+
   const title=document.createElement("b");
   title.textContent=p.name;
+
   const button=document.createElement("button");
   button.textContent="עבור לכאן";
   button.onclick=()=>move(p.id);
+
   div.append(title,button);
   places.appendChild(div);
  });
@@ -337,13 +391,17 @@ async function loadWorld(){
  result.virtualPeople.forEach(n=>{
   const div=document.createElement("div");
   div.className="place";
+
   const title=document.createElement("b");
   title.textContent=n.name;
+
   const desc=document.createElement("p");
   desc.textContent=n.job;
+
   const button=document.createElement("button");
   button.textContent="שוחח";
   button.onclick=()=>talk(n.id,"hello");
+
   div.append(title,desc,button);
   npcs.appendChild(div);
  });
@@ -351,7 +409,11 @@ async function loadWorld(){
 
 async function move(placeId){
  try{
-  const result=await api("action","POST",{type:"move",placeId});
+  const result=await api("action","POST",{
+   type:"move",
+   placeId
+  });
+
   showGameMessage(result.message);
   await loadGame();
  }catch(e){
@@ -361,7 +423,10 @@ async function move(placeId){
 
 async function work(){
  try{
-  const result=await api("action","POST",{type:"work"});
+  const result=await api("action","POST",{
+   type:"work"
+  });
+
   showGameMessage(result.message);
   await loadGame();
  }catch(e){
@@ -371,7 +436,10 @@ async function work(){
 
 async function buyFood(){
  try{
-  const result=await api("action","POST",{type:"buy_food"});
+  const result=await api("action","POST",{
+   type:"buy_food"
+  });
+
   showGameMessage(result.message);
   await loadGame();
  }catch(e){
@@ -381,9 +449,14 @@ async function buyFood(){
 
 async function talk(npcId,choiceId){
  try{
-  const result=await api("chat","POST",{npcId,choiceId});
+  const result=await api("chat","POST",{
+   npcId,
+   choiceId
+  });
+
   const area=document.getElementById("chat");
   area.innerHTML="";
+
   const reply=document.createElement("p");
   reply.textContent=result.npc+": "+result.reply;
   area.appendChild(reply);
@@ -400,7 +473,9 @@ async function talk(npcId,choiceId){
  }
 }
 
-if(token) loadGame();
+if(token){
+ loadGame();
+}
 </script>
 </body>
 </html>`;
@@ -424,7 +499,11 @@ function json(data,status=200){
 
 function randomToken(){
   const bytes=crypto.getRandomValues(new Uint8Array(32));
-  return Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+
+  return Array.from(
+    bytes,
+    b=>b.toString(16).padStart(2,"0")
+  ).join("");
 }
 
 function toBase64(bytes){
@@ -432,7 +511,10 @@ function toBase64(bytes){
 }
 
 function fromBase64(value){
-  return Uint8Array.from(atob(value),c=>c.charCodeAt(0));
+  return Uint8Array.from(
+    atob(value),
+    c=>c.charCodeAt(0)
+  );
 }
 
 async function passwordHash(password,salt){
@@ -455,13 +537,17 @@ async function passwordHash(password,salt){
 }
 
 async function verifyPassword(password,salt,expected){
-  const actual=await passwordHash(password,fromBase64(salt));
+  const actual=await passwordHash(
+    password,
+    fromBase64(salt)
+  );
+
   return actual===expected;
 }
 
 async function getPlayer(request,db){
   const token=request.headers.get("Authorization")
-    ?.replace(/^Bearer\\s+/i,"");
+    ?.replace(/^Bearer\s+/i,"");
 
   if(!token) return null;
 
@@ -477,10 +563,26 @@ async function getPlayer(request,db){
 }
 
 const chatOptions={
-  hello:["שלום! מה שלומך?","נעים לראות אותך!","מה חדש בעיר?"],
-  work:["איפה אתה עובד?","איך הולך בעבודה?","מחפש עבודה חדשה?"],
-  city:["מה דעתך על העיר?","לאן אתה הולך עכשיו?","יש כאן הרבה מקומות מעניינים."],
-  bye:["להתראות!","שיהיה לך יום טוב!","נתראה בפעם הבאה!"]
+  hello:[
+    "שלום! מה שלומך?",
+    "נעים לראות אותך!",
+    "מה חדש בעיר?"
+  ],
+  work:[
+    "איפה אתה עובד?",
+    "איך הולך בעבודה?",
+    "מחפש עבודה חדשה?"
+  ],
+  city:[
+    "מה דעתך על העיר?",
+    "לאן אתה הולך עכשיו?",
+    "יש כאן הרבה מקומות מעניינים."
+  ],
+  bye:[
+    "להתראות!",
+    "שיהיה לך יום טוב!",
+    "נתראה בפעם הבאה!"
+  ]
 };
 
 const BLOCKED_USERNAME_WORDS = [
@@ -494,23 +596,33 @@ const BLOCKED_USERNAME_WORDS = [
 ];
 
 function usernameHasBlockedWord(name){
-  const normalized=String(name).normalize("NFKC").toLowerCase()
-    .replace(/[\\s\\p{P}\\p{S}_-]+/gu,"");
+  const normalized=String(name)
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\s\p{P}\p{S}_-]+/gu,"");
 
   return BLOCKED_USERNAME_WORDS.some(word=>
     normalized.includes(
-      word.normalize("NFKC").toLowerCase()
-        .replace(/[\\s\\p{P}\\p{S}_-]+/gu,"")
+      word.normalize("NFKC")
+        .toLowerCase()
+        .replace(/[\s\p{P}\p{S}_-]+/gu,"")
     )
   );
 }
 
 async function handle(request,env){
   if(request.method==="OPTIONS"){
-    return new Response(null,{status:204,headers:HEADERS});
+    return new Response(null,{
+      status:204,
+      headers:HEADERS
+    });
   }
 
-  if(!env.DB) return json({error:"מסד הנתונים DB לא מחובר"},500);
+  if(!env.DB){
+    return json({
+      error:"מסד הנתונים DB לא מחובר"
+    },500);
+  }
 
   const url=new URL(request.url);
   const path=url.pathname;
@@ -548,15 +660,21 @@ async function handle(request,env){
       const name=String(body.name||"").trim();
       const password=String(body.password||"");
 
-      if(!/^[\\p{L}\\p{N}]+(?: [\\p{L}\\p{N}]+)*$/u.test(name) ||
-         name.length<3 || name.length>20){
+      // בדיקת שם משתמש: עברית, אנגלית, מספרים ורווחים בין מילים.
+      if(
+        !/^[\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*$/u.test(name) ||
+        [...name].length<3 ||
+        [...name].length>20
+      ){
         return json({
           error:"שם המשתמש חייב להכיל 3 עד 20 אותיות או מספרים, עם רווחים בין מילים"
         },400);
       }
 
       if(usernameHasBlockedWord(name)){
-        return json({error:"שם המשתמש מכיל מילה שאינה מותרת"},400);
+        return json({
+          error:"שם המשתמש מכיל מילה שאינה מותרת"
+        },400);
       }
 
       if([...password].length<4 || [...password].length>20){
@@ -569,7 +687,11 @@ async function handle(request,env){
         "SELECT username FROM accounts WHERE username=? COLLATE NOCASE"
       ).bind(name).first();
 
-      if(existing) return json({error:"שם המשתמש כבר תפוס"},409);
+      if(existing){
+        return json({
+          error:"שם המשתמש כבר תפוס"
+        },409);
+      }
 
       const id=crypto.randomUUID();
       const token=randomToken();
@@ -581,23 +703,34 @@ async function handle(request,env){
         env.DB.prepare(
           "INSERT INTO players (id,name,money,location) VALUES (?,?,5000,'center')"
         ).bind(id,name),
+
         env.DB.prepare(
           "INSERT INTO accounts (username,player_id,password_salt,password_hash) VALUES (?,?,?,?)"
         ).bind(name,id,saltText,hash),
+
         env.DB.prepare(
           "INSERT INTO sessions (token,player_id) VALUES (?,?)"
         ).bind(token,id),
+
         env.DB.prepare(
           "INSERT INTO properties (id,owner_id,name,type) VALUES (?,?,?,'home')"
-        ).bind(crypto.randomUUID(),id,"הבית הראשון של "+name)
+        ).bind(
+          crypto.randomUUID(),
+          id,
+          "הבית הראשון של "+name
+        )
       ]);
 
       return json({
         message:"החשבון נוצר בהצלחה",
         token
       });
+
     }catch(error){
-      return json({error:"שגיאה בהרשמה",details:error.message},500);
+      return json({
+        error:"שגיאה בהרשמה",
+        details:error.message
+      },500);
     }
   }
 
@@ -611,7 +744,11 @@ async function handle(request,env){
         "SELECT * FROM accounts WHERE username=? COLLATE NOCASE"
       ).bind(name).first();
 
-      if(!account) return json({error:"שם משתמש או סיסמה שגויים"},401);
+      if(!account){
+        return json({
+          error:"שם משתמש או סיסמה שגויים"
+        },401);
+      }
 
       const valid=await verifyPassword(
         password,
@@ -619,7 +756,11 @@ async function handle(request,env){
         account.password_hash
       );
 
-      if(!valid) return json({error:"שם משתמש או סיסמה שגויים"},401);
+      if(!valid){
+        return json({
+          error:"שם משתמש או סיסמה שגויים"
+        },401);
+      }
 
       const token=randomToken();
 
@@ -627,15 +768,22 @@ async function handle(request,env){
         "INSERT INTO sessions (token,player_id) VALUES (?,?)"
       ).bind(token,account.player_id).run();
 
-      return json({message:"התחברת בהצלחה",token});
+      return json({
+        message:"התחברת בהצלחה",
+        token
+      });
+
     }catch(error){
-      return json({error:"שגיאה בהתחברות",details:error.message},500);
+      return json({
+        error:"שגיאה בהתחברות",
+        details:error.message
+      },500);
     }
   }
 
   if(path==="/api/logout" && request.method==="POST"){
     const token=request.headers.get("Authorization")
-      ?.replace(/^Bearer\\s+/i,"");
+      ?.replace(/^Bearer\s+/i,"");
 
     if(token){
       await env.DB.prepare(
@@ -643,12 +791,18 @@ async function handle(request,env){
       ).bind(token).run();
     }
 
-    return json({message:"התנתקת"});
+    return json({
+      message:"התנתקת"
+    });
   }
 
   const player=await getPlayer(request,env.DB);
 
-  if(!player) return json({error:"יש להתחבר תחילה"},401);
+  if(!player){
+    return json({
+      error:"יש להתחבר תחילה"
+    },401);
+  }
 
   if(path==="/api/me" && request.method==="GET"){
     const homes=await env.DB.prepare(
@@ -691,7 +845,11 @@ async function handle(request,env){
         "SELECT * FROM city_places WHERE id=?"
       ).bind(String(body.placeId||"")).first();
 
-      if(!place) return json({error:"המקום לא נמצא"},404);
+      if(!place){
+        return json({
+          error:"המקום לא נמצא"
+        },404);
+      }
 
       await env.DB.prepare(
         "UPDATE players SET location=? WHERE id=?"
@@ -701,7 +859,9 @@ async function handle(request,env){
         "INSERT INTO city_actions (player_id,action,details) VALUES (?,?,?)"
       ).bind(player.id,"move",place.id).run();
 
-      return json({message:"הגעת אל "+place.name});
+      return json({
+        message:"הגעת אל "+place.name
+      });
     }
 
     if(body.type==="work"){
@@ -715,7 +875,9 @@ async function handle(request,env){
         "INSERT INTO city_actions (player_id,action,details) VALUES (?,?,?)"
       ).bind(player.id,"work",String(salary)).run();
 
-      return json({message:"עבדת וקיבלת 250 שקלים"});
+      return json({
+        message:"עבדת וקיבלת 250 שקלים"
+      });
     }
 
     if(body.type==="buy_food"){
@@ -726,7 +888,9 @@ async function handle(request,env){
       ).bind(price,player.id,price).run();
 
       if(!result.meta.changes){
-        return json({error:"אין מספיק כסף"},400);
+        return json({
+          error:"אין מספיק כסף"
+        },400);
       }
 
       await env.DB.prepare(
@@ -737,10 +901,14 @@ async function handle(request,env){
         "INSERT INTO city_actions (player_id,action,details) VALUES (?,?,?)"
       ).bind(player.id,"buy_food",String(price)).run();
 
-      return json({message:"קנית אוכל"});
+      return json({
+        message:"קנית אוכל"
+      });
     }
 
-    return json({error:"פעולה לא מוכרת"},400);
+    return json({
+      error:"פעולה לא מוכרת"
+    },400);
   }
 
   if(path==="/api/chat" && request.method==="POST"){
@@ -752,10 +920,19 @@ async function handle(request,env){
       "SELECT * FROM npcs WHERE id=?"
     ).bind(npcId).first();
 
-    if(!npc) return json({error:"הדמות לא נמצאה"},404);
+    if(!npc){
+      return json({
+        error:"הדמות לא נמצאה"
+      },404);
+    }
 
     const choices=chatOptions[choiceId];
-    if(!choices) return json({error:"אפשרות שיחה לא מוכרת"},400);
+
+    if(!choices){
+      return json({
+        error:"אפשרות שיחה לא מוכרת"
+      },400);
+    }
 
     const reply=choices[
       Math.floor(Math.random()*choices.length)
@@ -780,7 +957,9 @@ async function handle(request,env){
     });
   }
 
-  return json({error:"הכתובת לא נמצאה"},404);
+  return json({
+    error:"הכתובת לא נמצאה"
+  },404);
 }
 
 export default {
