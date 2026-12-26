@@ -1,4 +1,3 @@
-
 const HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
   "Access-Control-Allow-Origin": "*",
@@ -94,7 +93,14 @@ const json = (data, status = 200) =>
   });
 
 async function initialize(db) {
-  await db.exec(SCHEMA);
+  const statements = SCHEMA
+    .split(";")
+    .map(statement => statement.trim())
+    .filter(Boolean);
+
+  for (const statement of statements) {
+    await db.prepare(statement).run();
+  }
 }
 
 async function getPlayer(request, db) {
@@ -121,7 +127,10 @@ const chatOptions = {
 
 async function handle(request, env) {
   if (request.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: HEADERS });
+    return new Response(null, {
+      status: 204,
+      headers: HEADERS
+    });
   }
 
   if (!env.DB) {
@@ -134,6 +143,7 @@ async function handle(request, env) {
   if (path === "/api/health" && request.method === "GET") {
     try {
       await initialize(env.DB);
+
       return json({
         status: "פעיל",
         project: "TEL AVIV LIFE",
@@ -162,7 +172,9 @@ async function handle(request, env) {
       const name = String(body.name || "").trim();
 
       if (name.length < 2 || name.length > 20) {
-        return json({ error: "השם חייב להכיל 2 עד 20 תווים" }, 400);
+        return json({
+          error: "השם חייב להכיל 2 עד 20 תווים"
+        }, 400);
       }
 
       const id = crypto.randomUUID();
@@ -181,7 +193,11 @@ async function handle(request, env) {
       await env.DB.prepare(`
         INSERT INTO properties (id,owner_id,name,type)
         VALUES (?,?,?,'home')
-      `).bind(crypto.randomUUID(), id, "הבית הראשון של " + name).run();
+      `).bind(
+        crypto.randomUUID(),
+        id,
+        "הבית הראשון של " + name
+      ).run();
 
       return json({
         message: "ברוך הבא לעיר!",
@@ -194,14 +210,19 @@ async function handle(request, env) {
         }
       });
     } catch (error) {
-      return json({ error: "שגיאה בהרשמה", details: error.message }, 500);
+      return json({
+        error: "שגיאה בהרשמה",
+        details: error.message
+      }, 500);
     }
   }
 
   const player = await getPlayer(request, env.DB);
 
   if (!player) {
-    return json({ error: "יש להירשם או להתחבר תחילה" }, 401);
+    return json({
+      error: "יש להירשם או להתחבר תחילה"
+    }, 401);
   }
 
   if (path === "/api/me" && request.method === "GET") {
@@ -263,7 +284,9 @@ async function handle(request, env) {
         VALUES (?,?,?)
       `).bind(player.id, "move", place.id).run();
 
-      return json({ message: "הגעת אל " + place.name });
+      return json({
+        message: "הגעת אל " + place.name
+      });
     }
 
     if (body.type === "work") {
@@ -305,7 +328,10 @@ async function handle(request, env) {
         VALUES (?,?,?)
       `).bind(player.id, "buy_food", String(price)).run();
 
-      return json({ message: "קנית אוכל", price });
+      return json({
+        message: "קנית אוכל",
+        price
+      });
     }
 
     return json({ error: "פעולה לא מוכרת" }, 400);
@@ -353,7 +379,9 @@ async function handle(request, env) {
       });
     }
 
-    const reply = choices[Math.floor(Math.random() * choices.length)];
+    const reply = choices[
+      Math.floor(Math.random() * choices.length)
+    ];
 
     await env.DB.prepare(`
       INSERT INTO chat_history (player_id,npc_id,choice_id)
