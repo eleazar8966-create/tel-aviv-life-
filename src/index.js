@@ -1,3 +1,4 @@
+
 const HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
   "Access-Control-Allow-Origin": "*",
@@ -5,707 +6,672 @@ const HEADERS = {
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
 };
 
-const SCHEMA = [
-  `CREATE TABLE IF NOT EXISTS players (
-    id TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    password TEXT NOT NULL,
-    money INTEGER NOT NULL DEFAULT 5000,
-    x REAL NOT NULL DEFAULT 0,
-    z REAL NOT NULL DEFAULT 0,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
-  )`,
-  `CREATE TABLE IF NOT EXISTS sessions (
-    token TEXT PRIMARY KEY,
-    player_id TEXT NOT NULL,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
-  )`,
-  `CREATE TABLE IF NOT EXISTS inventory (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    player_id TEXT NOT NULL,
-    item TEXT NOT NULL,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
-  )`
-];
-
-const PAGE = String.raw`<!DOCTYPE html>
+const PAGE = `<!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Tel Aviv Life</title>
+<title>TEL AVIV LIFE</title>
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111;color:white;font-family:Arial}
+body{margin:0;overflow:hidden;background:#91b8cf;font-family:Arial,sans-serif;color:#172033}
 #game{position:fixed;inset:0}
 canvas{display:block}
-#top{
-position:absolute;top:12px;right:12px;left:12px;
-display:flex;justify-content:space-between;pointer-events:none
-}
-.panel{
-background:#101820dd;border:1px solid #ffffff30;
-border-radius:12px;padding:10px 14px;
-box-shadow:0 3px 15px #0007
-}
-#money{font-weight:bold;color:#70e69a}
-#menuButton{
-position:absolute;top:75px;right:12px;
-border:0;border-radius:12px;padding:13px 17px;
-background:#172b40;color:white;font-size:17px
-}
-#side{
-position:absolute;top:0;right:0;bottom:0;width:260px;
-background:#101820f5;z-index:5;padding:20px;
-transform:translateX(110%);transition:.25s;
-overflow:auto
-}
+#auth{position:fixed;inset:0;z-index:10;background:linear-gradient(#153a55,#75a9b8);display:flex;align-items:center;justify-content:center;padding:20px}
+.panel{background:white;border-radius:18px;padding:25px;width:min(390px,100%);box-shadow:0 12px 40px #0004}
+h1{margin-top:0;text-align:center}
+input,button{width:100%;padding:13px;margin:6px 0;border:0;border-radius:9px;font-size:16px}
+input{border:1px solid #ccd5df}
+button{background:#1769d2;color:white;font-weight:bold;cursor:pointer}
+button.secondary{background:#475569}
+.hidden{display:none!important}
+#message{color:#b42318;min-height:22px;font-size:14px}
+#top{position:fixed;top:12px;right:12px;left:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.pill{background:#102c40df;color:white;padding:10px 14px;border-radius:12px;font-size:14px}
+#menuButton{pointer-events:auto;width:auto;margin:0}
+#side{position:fixed;top:0;right:0;height:100%;width:270px;max-width:85vw;background:#102c40f2;color:white;padding:20px;z-index:5;transform:translateX(105%);transition:.25s;overflow:auto}
 #side.open{transform:translateX(0)}
 #side h2{margin-top:45px}
-.place{
-width:100%;padding:14px;margin:6px 0;
-border:1px solid #ffffff25;border-radius:10px;
-background:#20364a;color:white;text-align:right;font-size:16px
-}
-#closeMenu{position:absolute;top:15px;left:15px;background:#394b5c;color:white;border:0;padding:10px;border-radius:8px}
-#joystick{
-position:absolute;bottom:28px;left:28px;
-width:145px;height:145px;border-radius:50%;
-background:#ffffff20;border:3px solid #ffffff55;
-touch-action:none;user-select:none
-}
-#stick{
-position:absolute;width:62px;height:62px;
-left:39px;top:39px;border-radius:50%;
-background:#dce8f5cc;border:2px solid white;
-box-shadow:0 2px 10px #0008
-}
-#run{
-position:absolute;bottom:55px;right:25px;
-width:75px;height:75px;border-radius:50%;
-background:#e0a52a;color:#111;border:3px solid #fff8;
-font-size:17px;font-weight:bold
-}
-#minimap{
-position:absolute;top:125px;left:12px;
-width:155px;height:155px;border-radius:12px;
-background:#152b25e8;border:2px solid #ffffff88;
-overflow:hidden
-}
-#mapCanvas{width:100%;height:100%}
-#destination{
-position:absolute;top:290px;left:12px;
-max-width:190px;background:#101820dd;
-padding:9px 12px;border-radius:9px;font-size:13px;
-display:none
-}
-#message{
-position:absolute;bottom:190px;left:50%;
-transform:translateX(-50%);
-background:#101820e8;padding:12px 18px;
-border-radius:12px;display:none;text-align:center
-}
-#login{
-position:fixed;inset:0;z-index:20;background:#101820;
-display:flex;align-items:center;justify-content:center;padding:20px
-}
-#loginBox{width:100%;max-width:360px;background:#1c2d3e;padding:25px;border-radius:18px}
-#loginBox input{width:100%;padding:14px;margin:7px 0;border-radius:9px;border:0;font-size:16px}
-#loginBox button{width:100%;padding:14px;margin-top:10px;background:#e0a52a;border:0;border-radius:9px;font-size:17px;font-weight:bold}
-#loginError{color:#ff9b9b;min-height:20px}
-#instructions{font-size:13px;color:#c5d1dc;line-height:1.6}
-@media(max-width:600px){
-#joystick{width:125px;height:125px;bottom:22px;left:18px}
-#stick{left:31px;top:31px}
-#run{width:65px;height:65px;right:18px;bottom:35px}
-#minimap{width:125px;height:125px}
-}
+#side button{margin:5px 0}
+#close{background:#475569}
+#help{position:fixed;bottom:12px;right:12px;background:#102c40dd;color:white;padding:10px 14px;border-radius:12px;font-size:13px}
+#joystick{position:fixed;bottom:24px;left:24px;width:130px;height:130px;border-radius:50%;background:#102c4066;border:2px solid #ffffff88;touch-action:none}
+#stick{position:absolute;width:48px;height:48px;left:39px;top:39px;border-radius:50%;background:#fff;border:3px solid #2563eb}
+#ride{position:fixed;bottom:35px;left:175px;width:115px;height:55px;border-radius:14px}
+#target{position:fixed;top:65px;left:12px;background:#102c40dd;color:white;padding:9px 12px;border-radius:10px}
+#toast{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);background:#102c40ee;color:white;padding:12px 18px;border-radius:12px;display:none}
+@media(max-width:600px){#help{display:none}#top{top:7px;right:7px;left:7px}.pill{font-size:12px;padding:8px}}
 </style>
 </head>
 <body>
 <div id="game"></div>
 
-<div id="top">
- <div class="panel">TEL AVIV LIFE</div>
- <div class="panel">יתרה: <span id="money">₪5,000</span></div>
-</div>
-
-<button id="menuButton">☰ מקומות בעיר</button>
-
-<div id="minimap"><canvas id="mapCanvas" width="300" height="300"></canvas></div>
-<div id="destination"></div>
-
-<div id="side">
- <button id="closeMenu">✕</button>
- <h2>לאן הולכים?</h2>
- <p>בחר יעד כדי לקבל מסלול ניווט.</p>
- <div id="places"></div>
-</div>
-
-<div id="joystick"><div id="stick"></div></div>
-<button id="run">ריצה</button>
-<div id="message"></div>
-
-<div id="login">
- <div id="loginBox">
-  <h1>ברוכים הבאים לעיר</h1>
-  <p>היכנסו לחשבון או צרו חשבון חדש</p>
-  <input id="username" placeholder="שם משתמש">
-  <input id="password" type="password" placeholder="סיסמה">
-  <button id="loginButton">כניסה</button>
-  <button id="registerButton" style="background:#4b789e;color:white">הרשמה</button>
-  <p id="loginError"></p>
-  <p id="instructions">משחק תלת־ממדי: מזיזים את החוגה כדי ללכת, לוחצים על ריצה כדי לרוץ, ובוחרים יעד בתפריט.</p>
+<div id="auth">
+ <div class="panel">
+  <h1>🏙️ TEL AVIV LIFE</h1>
+  <p style="text-align:center">העיר שלך. החיים שלך.</p>
+  <div id="register">
+   <input id="regName" maxlength="20" placeholder="שם משתמש">
+   <input id="regPass" type="password" placeholder="סיסמה (10 תווים לפחות)">
+   <input id="regPass2" type="password" placeholder="אימות סיסמה">
+   <button id="registerBtn">יצירת חשבון וכניסה לעיר</button>
+   <button class="secondary" id="showLogin">כבר יש לי חשבון</button>
+  </div>
+  <div id="login" class="hidden">
+   <input id="loginName" placeholder="שם משתמש">
+   <input id="loginPass" type="password" placeholder="סיסמה">
+   <button id="loginBtn">כניסה לעיר</button>
+   <button class="secondary" id="showRegister">חזרה להרשמה</button>
+  </div>
+  <div id="message"></div>
  </div>
 </div>
+
+<div id="top" class="hidden">
+ <div class="pill">👤 <span id="playerName"></span></div>
+ <div class="pill">💰 <span id="money">5000</span> ₪</div>
+ <button id="menuButton">☰ תפריט</button>
+</div>
+
+<div id="side">
+ <button id="close">סגירת התפריט ✕</button>
+ <h2>העיר שלי</h2>
+ <p>ברוך הבא לעיר שלך!</p>
+ <button id="homeBtn">🏠 הבית שלי</button>
+ <button id="shopBtn">🛒 חנות</button>
+ <button id="workBtn">💼 עבודה</button>
+ <button id="mapBtn">🗺️ מרכז העיר</button>
+ <button id="rideBtn">🛴 קורקינט</button>
+ <hr>
+ <p>החשבון שלי</p>
+ <button id="logoutBtn" class="secondary">יציאה מהחשבון</button>
+</div>
+
+<div id="target" class="hidden">יעד: <span id="targetName">מרכז העיר</span></div>
+<div id="joystick" class="hidden"><div id="stick"></div></div>
+<button id="ride" class="hidden">🛴 קורקינט</button>
+<div id="help" class="hidden">WASD או החצים לתנועה · גרירת העכבר לסיבוב המצלמה</div>
+<div id="toast"></div>
 
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
-const API = location.origin + '/api';
-let token = localStorage.getItem('tal_token');
-let player = null;
+let token=localStorage.getItem("telaviv_token")||"";
+let player=null;
+let money=5000;
+let riding=false;
+let scene,camera,renderer,character,scooter;
+let angle=0;
+let moveX=0,moveZ=0;
+let lastTime=0;
+let buildings=[];
+let destination=null;
 
-const places = [
- {id:'center',name:'כיכר העיר',x:0,z:0,color:0xe8bd43},
- {id:'market',name:'השוק העירוני',x:100,z:-80,color:0xe86d43},
- {id:'station',name:'התחנה המרכזית',x:-110,z:-70,color:0x4a9de0},
- {id:'gym',name:'מכון הכושר',x:100,z:100,color:0x9b68db},
- {id:'park',name:'הפארק העירוני',x:-100,z:100,color:0x48bd75},
- {id:'bank',name:'הבנק',x:0,z:-160,color:0xd7b64b},
- {id:'hospital',name:'בית החולים',x:190,z:0,color:0xe7eeee}
-];
+const $=id=>document.getElementById(id);
+function message(t){$("message").textContent=t}
+function toast(t){
+ $("toast").textContent=t;
+ $("toast").style.display="block";
+ clearTimeout(toast.timer);
+ toast.timer=setTimeout(()=>$("toast").style.display="none",2400);
+}
+async function api(path,method="GET",data=null){
+ const options={method,headers:{"Content-Type":"application/json"}};
+ if(token)options.headers.Authorization="Bearer "+token;
+ if(data)options.body=JSON.stringify(data);
+ const response=await fetch("/api/"+path,options);
+ const result=await response.json();
+ if(!response.ok)throw Error(result.details?result.error+" – "+result.details:result.error||"שגיאה");
+ return result;
+}
 
-const game = document.getElementById('game');
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x91b9d5);
-scene.fog = new THREE.Fog(0x91b9d5,250,850);
+function showLogin(){
+ $("register").classList.add("hidden");
+ $("login").classList.remove("hidden");
+ message("");
+}
+function showRegister(){
+ $("login").classList.add("hidden");
+ $("register").classList.remove("hidden");
+ message("");
+}
+$("showLogin").onclick=showLogin;
+$("showRegister").onclick=showRegister;
 
-const camera = new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,1500);
-const renderer = new THREE.WebGLRenderer({antialias:true});
-renderer.setSize(innerWidth,innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-game.appendChild(renderer.domElement);
+async function register(){
+ const name=$("regName").value.trim();
+ const password=$("regPass").value;
+ if(!/^[\\p{L}\\p{N}_-]{3,20}$/u.test(name)){message("שם המשתמש חייב להכיל 3 עד 20 תווים");return}
+ if(password.length<10||password.length>128){message("הסיסמה חייבת להכיל 10 עד 128 תווים");return}
+ if(password!==$("regPass2").value){message("הסיסמאות אינן זהות");return}
+ try{
+  const r=await api("register","POST",{name,password});
+  token=r.token;
+  localStorage.setItem("telaviv_token",token);
+  await enterGame();
+ }catch(e){message(e.message)}
+}
+async function login(){
+ try{
+  const r=await api("login","POST",{
+   name:$("loginName").value.trim(),
+   password:$("loginPass").value
+  });
+  token=r.token;
+  localStorage.setItem("telaviv_token",token);
+  await enterGame();
+ }catch(e){message(e.message)}
+}
+$("registerBtn").onclick=register;
+$("loginBtn").onclick=login;
 
-scene.add(new THREE.HemisphereLight(0xddeeff,0x65705c,2));
-const sun = new THREE.DirectionalLight(0xffffff,2.2);
-sun.position.set(120,220,100);
-sun.castShadow = true;
-scene.add(sun);
+async function enterGame(){
+ try{
+  const r=await api("me");
+  player=r.player;
+  money=player.money;
+  $("playerName").textContent=player.name;
+  $("money").textContent=money;
+  $("auth").classList.add("hidden");
+  ["top","joystick","ride","help","target"].forEach(id=>$(id).classList.remove("hidden"));
+  startWorld();
+ }catch(e){
+  token="";
+  localStorage.removeItem("telaviv_token");
+  $("auth").classList.remove("hidden");
+  message("לא הצלחנו לטעון את החשבון. נסה להתחבר מחדש.");
+ }
+}
+async function logout(){
+ try{await api("logout","POST",{})}catch(e){}
+ token="";
+ localStorage.removeItem("telaviv_token");
+ location.reload();
+}
+$("logoutBtn").onclick=logout;
 
-const ground = new THREE.Mesh(
- new THREE.PlaneGeometry(1200,1200),
- new THREE.MeshStandardMaterial({color:0x668b58})
-);
-ground.rotation.x=-Math.PI/2;
-ground.receiveShadow=true;
-scene.add(ground);
+$("menuButton").onclick=()=>$("side").classList.add("open");
+$("close").onclick=()=>$("side").classList.remove("open");
 
+async function action(type){
+ try{
+  const r=await api("action","POST",{type});
+  if(r.money!==undefined){
+   money=r.money;
+   $("money").textContent=money;
+  }
+  toast(r.message);
+ }catch(e){toast(e.message)}
+}
+$("workBtn").onclick=()=>action("work");
+$("shopBtn").onclick=()=>action("buy_food");
+$("homeBtn").onclick=()=>{
+ $("side").classList.remove("open");
+ goTo(0,0,"הבית שלי");
+};
+$("mapBtn").onclick=()=>{
+ $("side").classList.remove("open");
+ goTo(0,0,"מרכז העיר");
+};
+$("rideBtn").onclick=toggleRide;
+$("ride").onclick=toggleRide;
+
+function material(color){
+ return new THREE.MeshStandardMaterial({color,roughness:.85});
+}
 function box(w,h,d,color,x,y,z){
- const mesh=new THREE.Mesh(
-  new THREE.BoxGeometry(w,h,d),
-  new THREE.MeshStandardMaterial({color})
- );
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(color));
  mesh.position.set(x,y,z);
  mesh.castShadow=true;
  mesh.receiveShadow=true;
  scene.add(mesh);
  return mesh;
 }
-
-function road(x,z,w,d){
- box(w,.12,d,0x33383d,x,.07,z);
- if(w>d){
-  for(let i=-w/2+8;i<w/2;i+=15)
-   box(5,.025,.18,0xe7e0bb,x+i,.15,z);
- }else{
-  for(let i=-d/2+8;i<d/2;i+=15)
-   box(.18,.025,5,0xe7e0bb,x,.15,z+i);
- }
+function cylinder(radius,height,color,x,y,z){
+ const mesh=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,height,12),material(color));
+ mesh.position.set(x,y,z);
+ mesh.castShadow=true;
+ scene.add(mesh);
+ return mesh;
 }
-
-for(let i=-500;i<=500;i+=100){
- road(i,0,18,1100);
- road(0,i,1100,18);
-}
-
-function building(x,z,w,d,h,color){
- box(w,h,d,color,x,h/2,z);
- for(let y=4;y<h-2;y+=5){
-  for(let xx=-w/2+3;xx<w/2-1;xx+=6){
-   box(1.8,2.2,.12,0x9cc5d5,x+xx,y,z-d/2-.08);
-  }
- }
-}
-
-for(let x=-450;x<=450;x+=100){
- for(let z=-450;z<=450;z+=100){
-  if(Math.abs(x)<50||Math.abs(z)<50)continue;
-  const w=25+Math.random()*25;
-  const d=25+Math.random()*25;
-  const h=18+Math.random()*65;
-  const colors=[0xc5b9a5,0xb8c2c4,0xd0c4ad,0xa9b8bc,0xd1d0c5];
-  building(x+20,z+20,w,d,h,colors[Math.floor(Math.random()*colors.length)]);
- }
-}
-
-function tree(x,z){
- const trunk=new THREE.Mesh(
-  new THREE.CylinderGeometry(.6,.9,5,7),
-  new THREE.MeshStandardMaterial({color:0x795033})
- );
- trunk.position.set(x,2.5,z);scene.add(trunk);
+function makeTree(x,z){
+ cylinder(.18,2.1,0x765036,x,1,z);
  const leaves=new THREE.Mesh(
-  new THREE.SphereGeometry(3.5,8,7),
-  new THREE.MeshStandardMaterial({color:0x287c3e})
+  new THREE.SphereGeometry(1.15,10,8),
+  material(0x32834b)
  );
- leaves.position.set(x,7,z);leaves.castShadow=true;scene.add(leaves);
+ leaves.position.set(x,2.5,z);
+ leaves.castShadow=true;
+ scene.add(leaves);
 }
-for(let x=-450;x<=450;x+=45){
- tree(x,35);tree(x,-35);
-}
-
-for(const p of places){
- const h=18;
- const b=box(27,h,27,p.color,p.x,h/2,p.z);
- box(29,1,29,0x333333,p.x,h+0.5,p.z);
- const sign=box(20,3,0.8,0xf4e8c8,p.x,h+4,p.z-14);
- const marker=new THREE.Mesh(
-  new THREE.ConeGeometry(3,7,4),
-  new THREE.MeshStandardMaterial({color:p.color})
- );
- marker.position.set(p.x,30,p.z);scene.add(marker);
-}
-
-const playerGroup=new THREE.Group();
-scene.add(playerGroup);
-
-const bodyMat=new THREE.MeshStandardMaterial({color:0x234f89});
-const skinMat=new THREE.MeshStandardMaterial({color:0xd7a477});
-const darkMat=new THREE.MeshStandardMaterial({color:0x20252c});
-
-const body=new THREE.Mesh(new THREE.BoxGeometry(2.4,3.5,1.3),bodyMat);
-body.position.y=4.2;body.castShadow=true;playerGroup.add(body);
-
-const head=new THREE.Mesh(new THREE.SphereGeometry(1.05,16,12),skinMat);
-head.position.y=6.7;head.castShadow=true;playerGroup.add(head);
-
-for(const x of [-.7,.7]){
- const leg=new THREE.Mesh(new THREE.BoxGeometry(.8,2.8,.9),darkMat);
- leg.position.set(x,1.4,0);leg.castShadow=true;playerGroup.add(leg);
-}
-for(const x of [-1.7,1.7]){
- const arm=new THREE.Mesh(new THREE.BoxGeometry(.7,2.8,.8),bodyMat);
- arm.position.set(x,4.2,0);arm.castShadow=true;playerGroup.add(arm);
-}
-
-playerGroup.position.set(0,0,20);
-
-let yaw=0;
-let cameraYaw=0;
-let cameraPitch=.2;
-let cameraDistance=17;
-let joyX=0,joyY=0;
-let running=false;
-let target=null;
-let route=[];
-let walkTime=0;
-
-const stick=document.getElementById('stick');
-const joystick=document.getElementById('joystick');
-let joyActive=false;
-
-function joystickMove(e){
- const r=joystick.getBoundingClientRect();
- const cx=r.left+r.width/2;
- const cy=r.top+r.height/2;
- let dx=e.clientX-cx,dy=e.clientY-cy;
- const max=r.width*.34;
- const len=Math.hypot(dx,dy);
- if(len>max){dx=dx/len*max;dy=dy/len*max}
- joyX=dx/max;
- joyY=dy/max;
- stick.style.transform='translate('+dx+'px,'+dy+'px)';
-}
-joystick.addEventListener('pointerdown',e=>{
- joyActive=true;joystick.setPointerCapture(e.pointerId);joystickMove(e);
-});
-joystick.addEventListener('pointermove',e=>{if(joyActive)joystickMove(e)});
-function stopJoy(){
- joyActive=false;joyX=0;joyY=0;stick.style.transform='translate(0,0)';
-}
-joystick.addEventListener('pointerup',stopJoy);
-joystick.addEventListener('pointercancel',stopJoy);
-document.getElementById('run').addEventListener('pointerdown',()=>running=true);
-document.getElementById('run').addEventListener('pointerup',()=>running=false);
-document.getElementById('run').addEventListener('pointerleave',()=>running=false);
-
-let dragging=false,lastX=0,lastY=0;
-renderer.domElement.addEventListener('pointerdown',e=>{
- if(e.pointerType==='mouse'){dragging=true;lastX=e.clientX;lastY=e.clientY}
-});
-window.addEventListener('pointerup',()=>dragging=false);
-window.addEventListener('pointermove',e=>{
- if(!dragging)return;
- cameraYaw-=(e.clientX-lastX)*.006;
- cameraPitch=Math.max(-.25,Math.min(.8,cameraPitch+(e.clientY-lastY)*.004));
- lastX=e.clientX;lastY=e.clientY;
-});
-renderer.domElement.addEventListener('wheel',e=>{
- cameraDistance=Math.max(7,Math.min(35,cameraDistance+e.deltaY*.02));
-});
-
-function updateCamera(){
- const forward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));
- const angle=yaw+cameraYaw;
- const horizontal=cameraDistance*Math.cos(cameraPitch);
- camera.position.set(
-  playerGroup.position.x-Math.sin(angle)*horizontal,
-  7+cameraDistance*Math.sin(cameraPitch),
-  playerGroup.position.z-Math.cos(angle)*horizontal
- );
- camera.lookAt(playerGroup.position.x,4,playerGroup.position.z);
-}
-
-function updateRoute(){
- route=[];
- if(!target)return;
- const a=playerGroup.position;
- const dx=target.x-a.x,dz=target.z-a.z;
- const distance=Math.hypot(dx,dz);
- const steps=Math.max(2,Math.ceil(distance/10));
- for(let i=0;i<=steps;i++){
-  const t=i/steps;
-  route.push({x:a.x+dx*t,z:a.z+dz*t});
- }
-}
-
-function drawMap(){
- const c=document.getElementById('mapCanvas');
- const ctx=c.getContext('2d');
- ctx.clearRect(0,0,300,300);
- ctx.fillStyle='#263d32';ctx.fillRect(0,0,300,300);
- const scale=.55,centerX=150,centerY=150;
- ctx.strokeStyle='#59666a';ctx.lineWidth=9;
- for(let i=-500;i<=500;i+=100){
-  ctx.beginPath();ctx.moveTo(centerX+i*scale,0);ctx.lineTo(centerX+i*scale,300);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(0,centerY+i*scale);ctx.lineTo(300,centerY+i*scale);ctx.stroke();
- }
- if(target){
-  ctx.strokeStyle='#f6d34b';ctx.lineWidth=5;ctx.beginPath();
-  route.forEach((p,i)=>{
-   const x=centerX+(p.x-playerGroup.position.x)*scale;
-   const y=centerY+(p.z-playerGroup.position.z)*scale;
-   if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
-  });
-  ctx.stroke();
- }
- ctx.fillStyle='#e8bd43';
- for(const p of places){
-  const x=centerX+(p.x-playerGroup.position.x)*scale;
-  const y=centerY+(p.z-playerGroup.position.z)*scale;
-  if(x>0&&x<300&&y>0&&y<300){
-   ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fill();
+function makeBuilding(x,z,w,d,h,color,name){
+ const building=box(w,h,d,color,x,h/2,z);
+ buildings.push({mesh:building,x,z,name});
+ box(w+.12,.2,d+.12,0xe4d8bd,x,h+.1,z);
+ for(let y=1.3;y<h-0.5;y+=1.5){
+  for(let xx=-w/2+.7;xx<w/2-.3;xx+=1.5){
+   box(.65,.65,.08,0x8dc6d8,x+xx,y,z-d/2-.05);
   }
  }
- ctx.fillStyle='#48b9ff';ctx.beginPath();
- ctx.arc(150,150,8,0,Math.PI*2);ctx.fill();
- ctx.strokeStyle='white';ctx.lineWidth=2;ctx.stroke();
-}
-
-function showMessage(t){
- const m=document.getElementById('message');
- m.textContent=t;m.style.display='block';
- clearTimeout(showMessage.timer);
- showMessage.timer=setTimeout(()=>m.style.display='none',2600);
-}
-
-function choosePlace(p){
- target=p;updateRoute();
- document.getElementById('side').classList.remove('open');
- const d=document.getElementById('destination');
- d.style.display='block';
- d.textContent='יעד: '+p.name+' | המסלול מסומן בצהוב במפה';
- showMessage('המסלול ל'+p.name+' סומן במפה');
-}
-
-const placesDiv=document.getElementById('places');
-places.forEach(p=>{
- const b=document.createElement('button');
- b.className='place';b.textContent='📍 '+p.name;
- b.onclick=()=>choosePlace(p);
- placesDiv.appendChild(b);
-});
-
-document.getElementById('menuButton').onclick=()=>document.getElementById('side').classList.add('open');
-document.getElementById('closeMenu').onclick=()=>document.getElementById('side').classList.remove('open');
-
-let lastSave=0;
-function animate(now){
- requestAnimationFrame(animate);
- const dt=Math.min(.04,(now-(animate.last||now))/1000);
- animate.last=now;
-
- const inputX=joyX;
- const inputZ=joyY;
- if(Math.abs(inputX)>.04||Math.abs(inputZ)>.04){
-  const angle=yaw+cameraYaw;
-  const forwardX=-Math.sin(angle),forwardZ=-Math.cos(angle);
-  const rightX=Math.cos(angle),rightZ=-Math.sin(angle);
-  let dx=rightX*inputX+forwardX*(-inputZ);
-  let dz=rightZ*inputX+forwardZ*(-inputZ);
-  const length=Math.hypot(dx,dz)||1;
-  dx/=length;dz/=length;
-  const speed=running?24:12;
-  playerGroup.position.x+=dx*speed*dt;
-  playerGroup.position.z+=dz*speed*dt;
-  yaw=Math.atan2(dx,dz);
-  walkTime+=dt*(running?13:8);
-  body.position.y=4.2+Math.abs(Math.sin(walkTime))*.15;
- }else{
-  body.position.y=4.2;
+ if(name){
+  const sign=box(w*.7,.55,.12,0xf5e7bd,x,h*.55,z-d/2-.12);
+  sign.userData.label=name;
  }
- if(target){
-  const dist=Math.hypot(target.x-playerGroup.position.x,target.z-playerGroup.position.z);
-  if(dist<12){
-   showMessage('הגעת אל '+target.name);
-   target=null;route=[];
-   document.getElementById('destination').style.display='none';
+}
+function makeCity(){
+ scene.background=new THREE.Color(0x91c3dc);
+ scene.fog=new THREE.Fog(0x91c3dc,45,125);
+ const hemi=new THREE.HemisphereLight(0xffffff,0x637a59,2.1);
+ scene.add(hemi);
+ const sun=new THREE.DirectionalLight(0xffffff,2.2);
+ sun.position.set(-25,45,25);
+ sun.castShadow=true;
+ sun.shadow.mapSize.set(1024,1024);
+ scene.add(sun);
+
+ const ground=new THREE.Mesh(
+  new THREE.PlaneGeometry(180,180),
+  material(0x78a66b)
+ );
+ ground.rotation.x=-Math.PI/2;
+ ground.receiveShadow=true;
+ scene.add(ground);
+
+ // כבישים ומדרכות
+ for(let n=-2;n<=2;n++){
+  const p=n*18;
+  box(8,.08,180,0x343a40,p,.04,0);
+  box(180,.08,8,0x343a40,0,.04,p);
+  box(2,.12,180,0xc8c5b9,p-5,.06,0);
+  box(2,.12,180,0xc8c5b9,p+5,.06,0);
+  box(180,.12,2,0xc8c5b9,0,.06,p-5);
+  box(180,.12,2,0xc8c5b9,0,.06,p+5);
+  for(let t=-80;t<80;t+=12){
+   box(.18,.04,4,0xf2e9c9,p,.11,t);
+   box(4,.04,.18,0xf2e9c9,t,.11,p);
   }
  }
- updateCamera();
- drawMap();
+
+ // בניינים לאורך הרחובות
+ const colors=[0xd8c5a6,0xe8e0d0,0xc6d3d7,0xd7bda2,0xe5d5bb,0xbfc9c4];
+ let index=0;
+ for(let x=-72;x<=72;x+=18){
+  for(let z=-72;z<=72;z+=18){
+   if(Math.abs(x)<12&&Math.abs(z)<12)continue;
+   const h=7+(index%4)*3;
+   makeBuilding(x+6,z+6,7,7,h,colors[index%colors.length],
+    index%5===0?"חנות":index%5===1?"מגורים":"");
+   if(index%2===0)makeTree(x-3,z+2);
+   index++;
+  }
+ }
+
+ // כיכר מרכזית
+ box(15,.15,15,0xd8c9a9,0,.1,0);
+ cylinder(3,.35,0x4b9fc0,0,.3,0);
+ cylinder(.25,4,0xdddddd,0,2.3,0);
+ const water=new THREE.Mesh(
+  new THREE.CylinderGeometry(2.5,2.5,.1,24),
+  material(0x4ca9ce)
+ );
+ water.position.set(0,.55,0);
+ scene.add(water);
+
+ // שלטים וחנויות
+ makeBuilding(12,0,7,8,8,0xe7d6b7,"המכולת");
+ makeBuilding(-12,0,7,8,8,0xd7c7ae,"בית קפה");
+ makeBuilding(0,18,8,7,9,0xc9d8d1,"המרכז המסחרי");
+}
+
+function makeCharacter(){
+ const group=new THREE.Group();
+ const body= new THREE.Mesh(
+  new THREE.CapsuleGeometry(.42,.9,4,8),
+  material(0x2456a6)
+ );
+ body.position.y=1.25;
+ body.castShadow=true;
+ group.add(body);
+
+ const head=new THREE.Mesh(
+  new THREE.SphereGeometry(.32,12,10),
+  material(0xe4b98d)
+ );
+ head.position.y=2.15;
+ head.castShadow=true;
+ group.add(head);
+
+ const legs=box(.65,.65,.35,0x26384d,0,.42,0);
+ group.add(legs);
+ group.position.set(0,0,4);
+ scene.add(group);
+ return group;
+}
+function makeScooter(){
+ const g=new THREE.Group();
+ const wheelMat=material(0x202020);
+ for(const z of [-.7,.7]){
+  const wheel=new THREE.Mesh(new THREE.TorusGeometry(.25,.08,8,16),wheelMat);
+  wheel.rotation.y=Math.PI/2;
+  wheel.position.set(0,.28,z);
+  g.add(wheel);
+ }
+ const deck=box(.25,.12,1.4,0x222a32,0,.55,0);
+ g.add(deck);
+ const stem=box(.09,1.15,.09,0x999999,0,1.1,-.55);
+ stem.rotation.x=-.12;
+ g.add(stem);
+ const handle=box(.85,.08,.08,0x222222,0,1.65,-.55);
+ g.add(handle);
+ g.visible=false;
+ scene.add(g);
+ return g;
+}
+
+function startWorld(){
+ const root=$("game");
+ root.innerHTML="";
+ scene=new THREE.Scene();
+ camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,250);
+ renderer=new THREE.WebGLRenderer({antialias:true});
+ renderer.setSize(innerWidth,innerHeight);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+ renderer.shadowMap.enabled=true;
+ renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ root.appendChild(renderer.domElement);
+
+ makeCity();
+ character=makeCharacter();
+ scooter=makeScooter();
+ camera.position.set(0,5,11);
+ camera.lookAt(character.position);
+ lastTime=performance.now();
+ requestAnimationFrame(loop);
+}
+function toggleRide(){
+ riding=!riding;
+ scooter.visible=riding;
+ toast(riding?"עלית על הקורקינט":"ירדת מהקורקינט");
+}
+function goTo(x,z,name){
+ destination=new THREE.Vector3(x,0,z);
+ $("targetName").textContent=name;
+ $("side").classList.remove("open");
+ toast("היעד נבחר. סע לכיוון היעד.");
+}
+$("target").onclick=()=>goTo(0,0,"מרכז העיר");
+
+function loop(now){
+ requestAnimationFrame(loop);
+ if(!renderer||!character)return;
+ const dt=Math.min((now-lastTime)/1000,.05);
+ lastTime=now;
+
+ const forward=moveZ;
+ const sideways=moveX;
+ const speed=(riding?12:5)*dt;
+ const direction=new THREE.Vector3(
+  Math.sin(angle)*forward+Math.cos(angle)*sideways,
+  0,
+  Math.cos(angle)*forward-Math.sin(angle)*sideways
+ );
+ if(direction.length()>0){
+  direction.normalize();
+  character.position.addScaledVector(direction,speed);
+  character.rotation.y=Math.atan2(direction.x,direction.z);
+ }
+ character.position.x=THREE.MathUtils.clamp(character.position.x,-84,84);
+ character.position.z=THREE.MathUtils.clamp(character.position.z,-84,84);
+
+ if(scooter.visible){
+  scooter.position.copy(character.position);
+  scooter.position.y=.1;
+  scooter.rotation.y=character.rotation.y;
+ }
+ const behind=new THREE.Vector3(
+  -Math.sin(angle)*7,
+  4.3,
+  -Math.cos(angle)*7
+ );
+ const desired=character.position.clone().add(behind);
+ camera.position.lerp(desired,.09);
+ camera.lookAt(character.position.x,character.position.y+1.3,character.position.z);
  renderer.render(scene,camera);
 }
-requestAnimationFrame(animate);
-
-window.addEventListener('resize',()=>{
+window.addEventListener("resize",()=>{
+ if(!camera||!renderer)return;
  camera.aspect=innerWidth/innerHeight;
  camera.updateProjectionMatrix();
  renderer.setSize(innerWidth,innerHeight);
 });
 
-async function api(path,data){
- const res=await fetch(API+path,{
-  method:data?'POST':'GET',
-  headers:{'Content-Type':'application/json','Authorization':token?'Bearer '+token:''},
-  body:data?JSON.stringify(data):undefined
+// מקלדת
+const keys={};
+window.addEventListener("keydown",e=>{
+ keys[e.key.toLowerCase()]=true;
+ if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(e.key.toLowerCase()))e.preventDefault();
+});
+window.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+function readKeys(){
+ moveZ=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0);
+ moveX=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+}
+setInterval(readKeys,25);
+
+// סיבוב מצלמה בעכבר
+let dragging=false,lastX=0;
+rendererPointerSetup();
+function rendererPointerSetup(){
+ const el=$("game");
+ el.addEventListener("pointerdown",e=>{
+  if(e.target.closest("button"))return;
+  dragging=true;lastX=e.clientX;
  });
- return res.json();
+ window.addEventListener("pointerup",()=>dragging=false);
+ window.addEventListener("pointermove",e=>{
+  if(!dragging)return;
+  angle-=(e.clientX-lastX)*.006;
+  lastX=e.clientX;
+ });
 }
 
-async function login(register){
- const name=document.getElementById('username').value.trim();
- const password=document.getElementById('password').value;
- const error=document.getElementById('loginError');
- error.textContent='';
- if(!name||!password){error.textContent='יש למלא שם משתמש וסיסמה';return}
- try{
-  const result=await api(register?'/register':'/login',{name,password});
-  if(!result.token){error.textContent=result.error||'לא ניתן להתחבר';return}
-  token=result.token;localStorage.setItem('tal_token',token);
-  player=result.player;
-  document.getElementById('login').style.display='none';
-  document.getElementById('money').textContent='₪'+Number(player.money||5000).toLocaleString('he-IL');
- }catch(e){error.textContent='שגיאה בחיבור לשרת'}
+// חוגת תנועה למגע
+const joy=$("joystick"),stick=$("stick");
+let joyPointer=null;
+joy.addEventListener("pointerdown",e=>{
+ joyPointer=e.pointerId;
+ joy.setPointerCapture(joyPointer);
+ updateJoy(e);
+});
+joy.addEventListener("pointermove",e=>{if(e.pointerId===joyPointer)updateJoy(e)});
+function updateJoy(e){
+ const r=joy.getBoundingClientRect();
+ let x=e.clientX-(r.left+r.width/2);
+ let y=e.clientY-(r.top+r.height/2);
+ const len=Math.hypot(x,y),max=42;
+ if(len>max){x=x/len*max;y=y/len*max}
+ stick.style.left=(39+x)+"px";
+ stick.style.top=(39+y)+"px";
+ moveX=x/max;
+ moveZ=-y/max;
 }
-document.getElementById('loginButton').onclick=()=>login(false);
-document.getElementById('registerButton').onclick=()=>login(true);
+function resetJoy(){
+ joyPointer=null;
+ stick.style.left="39px";
+ stick.style.top="39px";
+ moveX=0;moveZ=0;
+}
+joy.addEventListener("pointerup",resetJoy);
+joy.addEventListener("pointercancel",resetJoy);
 
-if(token){
- try{
-  const result=await api('/me');
-  if(result.player){
-   player=result.player;
-   document.getElementById('login').style.display='none';
-   playerGroup.position.x=Number(player.x)||0;
-   playerGroup.position.z=Number(player.z)||20;
-   document.getElementById('money').textContent='₪'+Number(player.money||5000).toLocaleString('he-IL');
-  }else{localStorage.removeItem('tal_token');token=null}
- }catch(e){localStorage.removeItem('tal_token');token=null}
-}
+if(token)enterGame();
 </script>
 </body>
 </html>`;
 
-async function json(data, status = 200) {
-  return new Response(JSON.stringify(data), { status, headers: HEADERS });
+function json(data,status=200){
+ return new Response(JSON.stringify(data),{status,headers:HEADERS});
+}
+function randomToken(){
+ const b=crypto.getRandomValues(new Uint8Array(32));
+ return Array.from(b,x=>x.toString(16).padStart(2,"0")).join("");
+}
+function base64(bytes){
+ return btoa(String.fromCharCode(...new Uint8Array(bytes)));
+}
+function fromBase64(s){
+ return Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+}
+async function passwordHash(password,salt){
+ const key=await crypto.subtle.importKey(
+  "raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]
+ );
+ const bits=await crypto.subtle.deriveBits({
+  name:"PBKDF2",salt,iterations:100000,hash:"SHA-256"
+ },key,256);
+ return base64(bits);
+}
+async function verifyPassword(password,salt,expected){
+ const actual=await passwordHash(password,fromBase64(salt));
+ return actual===expected;
 }
 
-async function getPlayer(request, env) {
-  const auth = request.headers.get("Authorization") || "";
-  const token = auth.replace(/^Bearer\s+/i, "");
-  if (!token) return null;
-
-  const session = await env.DB.prepare(
-    "SELECT player_id FROM sessions WHERE token = ?"
-  ).bind(token).first();
-
-  if (!session) return null;
-
-  return await env.DB.prepare(
-    "SELECT id,name,money,x,z FROM players WHERE id = ?"
-  ).bind(session.player_id).first();
+async function initialize(db){
+ await db.exec(`
+ CREATE TABLE IF NOT EXISTS players(
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  money INTEGER NOT NULL DEFAULT 5000,
+  location TEXT NOT NULL DEFAULT 'center',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+ );
+ CREATE TABLE IF NOT EXISTS sessions(
+  token TEXT PRIMARY KEY,
+  player_id TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+ );
+ CREATE TABLE IF NOT EXISTS accounts(
+  username TEXT PRIMARY KEY COLLATE NOCASE,
+  player_id TEXT NOT NULL UNIQUE,
+  password_salt TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+ );
+ `);
 }
 
-async function passwordHash(password, salt) {
-  const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    "raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]
-  );
-  const bits = await crypto.subtle.deriveBits({
-    name: "PBKDF2",
-    salt: encoder.encode(salt),
-    iterations: 100000,
-    hash: "SHA-256"
-  }, key, 256);
+async function getPlayer(request,db){
+ const token=request.headers.get("Authorization")?.replace(/^Bearer\\s+/i,"");
+ if(!token)return null;
+ const session=await db.prepare(
+  "SELECT player_id FROM sessions WHERE token=?"
+ ).bind(token).first();
+ if(!session)return null;
+ return await db.prepare(
+  "SELECT id,name,money,location,created_at FROM players WHERE id=?"
+ ).bind(session.player_id).first();
+}
 
-  return [...new Uint8Array(bits)].map(x => x.toString(16).padStart(2, "0")).join("");
+async function handle(request,env){
+ if(request.method==="OPTIONS")return new Response(null,{status:204,headers:HEADERS});
+ if(!env.DB)return json({error:"מסד הנתונים DB לא מחובר"},500);
+
+ const url=new URL(request.url);
+ const path=url.pathname;
+
+ if(path==="/"&&request.method==="GET"){
+  return new Response(PAGE,{headers:{"Content-Type":"text/html; charset=utf-8"}});
+ }
+
+ try{await initialize(env.DB)}
+ catch(e){return json({error:"שגיאה באתחול מסד הנתונים",details:e.message},500)}
+
+ if(path==="/api/health"&&request.method==="GET"){
+  return json({status:"פעיל",project:"TEL AVIV LIFE",database:"מחובר"});
+ }
+
+ if(path==="/api/register"&&request.method==="POST"){
+  try{
+   const body=await request.json();
+   const name=String(body.name||"").trim();
+   const password=String(body.password||"");
+   if(!/^[\\p{L}\\p{N}_-]{3,20}$/u.test(name))
+    return json({error:"שם המשתמש חייב להכיל 3 עד 20 אותיות, מספרים או _ -"},400);
+   if(password.length<10||password.length>128)
+    return json({error:"הסיסמה חייבת להכיל 10 עד 128 תווים"},400);
+
+   const existing=await env.DB.prepare(
+    "SELECT username FROM accounts WHERE username=? COLLATE NOCASE"
+   ).bind(name).first();
+   if(existing)return json({error:"שם המשתמש כבר תפוס"},409);
+
+   const id=crypto.randomUUID();
+   const token=randomToken();
+   const salt=crypto.getRandomValues(new Uint8Array(16));
+   const hash=await passwordHash(password,salt);
+
+   await env.DB.batch([
+    env.DB.prepare("INSERT INTO players(id,name,money,location) VALUES(?,?,5000,'center')").bind(id,name),
+    env.DB.prepare("INSERT INTO accounts(username,player_id,password_salt,password_hash) VALUES(?,?,?,?)").bind(name,id,base64(salt),hash),
+    env.DB.prepare("INSERT INTO sessions(token,player_id) VALUES(?,?)").bind(token,id)
+   ]);
+   return json({message:"החשבון נוצר בהצלחה",token});
+  }catch(e){return json({error:"שגיאה בהרשמה",details:e.message},500)}
+ }
+
+ if(path==="/api/login"&&request.method==="POST"){
+  try{
+   const body=await request.json();
+   const name=String(body.name||"").trim();
+   const password=String(body.password||"");
+   const account=await env.DB.prepare(
+    "SELECT * FROM accounts WHERE username=? COLLATE NOCASE"
+   ).bind(name).first();
+   if(!account)return json({error:"שם משתמש או סיסמה שגויים"},401);
+   if(!await verifyPassword(password,account.password_salt,account.password_hash))
+    return json({error:"שם משתמש או סיסמה שגויים"},401);
+   const token=randomToken();
+   await env.DB.prepare("INSERT INTO sessions(token,player_id) VALUES(?,?)")
+    .bind(token,account.player_id).run();
+   return json({message:"התחברת בהצלחה",token});
+  }catch(e){return json({error:"שגיאה בהתחברות",details:e.message},500)}
+ }
+
+ if(path==="/api/logout"&&request.method==="POST"){
+  const token=request.headers.get("Authorization")?.replace(/^Bearer\\s+/i,"");
+  if(token)await env.DB.prepare("DELETE FROM sessions WHERE token=?").bind(token).run();
+  return json({message:"התנתקת"});
+ }
+
+ const player=await getPlayer(request,env.DB);
+ if(!player)return json({error:"יש להתחבר תחילה"},401);
+
+ if(path==="/api/me"&&request.method==="GET")return json({player});
+
+ if(path==="/api/action"&&request.method==="POST"){
+  const body=await request.json();
+  if(body.type==="work"){
+   await env.DB.prepare("UPDATE players SET money=money+250 WHERE id=?").bind(player.id).run();
+   const updated=await env.DB.prepare("SELECT money FROM players WHERE id=?").bind(player.id).first();
+   return json({message:"עבדת וקיבלת 250 שקלים",money:updated.money});
+  }
+  if(body.type==="buy_food"){
+   const result=await env.DB.prepare(
+    "UPDATE players SET money=money-30 WHERE id=? AND money>=30"
+   ).bind(player.id).run();
+   if(!result.meta.changes)return json({error:"אין מספיק כסף"},400);
+   const updated=await env.DB.prepare("SELECT money FROM players WHERE id=?").bind(player.id).first();
+   return json({message:"קנית אוכל ב-30 שקלים",money:updated.money});
+  }
+  return json({error:"פעולה לא מוכרת"},400);
+ }
+
+ return json({error:"הכתובת לא נמצאה"},404);
 }
 
 export default {
-  async fetch(request, env) {
-    if (request.method === "OPTIONS") {
-      return new Response(null, { headers: HEADERS });
-    }
-
-    try {
-      for (const statement of SCHEMA) {
-        await env.DB.prepare(statement).run();
-      }
-
-      const url = new URL(request.url);
-      const path = url.pathname;
-
-      if (path === "/" || path === "/index.html") {
-        return new Response(PAGE, {
-          headers: { "Content-Type": "text/html; charset=utf-8" }
-        });
-      }
-
-      if (path === "/api/health") {
-        return json({ status: "פעיל", project: "TEL AVIV LIFE", database: "מחובר" });
-      }
-
-      if (path === "/api/register" && request.method === "POST") {
-        const body = await request.json();
-        const name = String(body.name || "").trim();
-        const password = String(body.password || "");
-
-        if (name.length < 2 || name.length > 24 || password.length < 4) {
-          return json({ error: "שם משתמש חייב להכיל לפחות 2 תווים וסיסמה לפחות 4 תווים" }, 400);
-        }
-
-        const existing = await env.DB.prepare(
-          "SELECT id FROM players WHERE name = ?"
-        ).bind(name).first();
-
-        if (existing) return json({ error: "שם המשתמש כבר תפוס" }, 409);
-
-        const id = crypto.randomUUID();
-        const salt = crypto.randomUUID();
-        const hash = await passwordHash(password, salt);
-        const storedPassword = salt + ":" + hash;
-
-        await env.DB.prepare(
-          "INSERT INTO players (id,name,password,money,x,z) VALUES (?,?,?,5000,0,20)"
-        ).bind(id, name, storedPassword).run();
-
-        const token = crypto.randomUUID() + crypto.randomUUID();
-        await env.DB.prepare(
-          "INSERT INTO sessions (token,player_id) VALUES (?,?)"
-        ).bind(token, id).run();
-
-        return json({
-          token,
-          player: { id, name, money: 5000, x: 0, z: 20 }
-        });
-      }
-
-      if (path === "/api/login" && request.method === "POST") {
-        const body = await request.json();
-        const name = String(body.name || "").trim();
-        const password = String(body.password || "");
-
-        const player = await env.DB.prepare(
-          "SELECT * FROM players WHERE name = ?"
-        ).bind(name).first();
-
-        if (!player) return json({ error: "שם משתמש או סיסמה שגויים" }, 401);
-
-        const [salt, savedHash] = String(player.password).split(":");
-        const hash = await passwordHash(password, salt);
-
-        if (hash !== savedHash) {
-          return json({ error: "שם משתמש או סיסמה שגויים" }, 401);
-        }
-
-        const token = crypto.randomUUID() + crypto.randomUUID();
-        await env.DB.prepare(
-          "INSERT INTO sessions (token,player_id) VALUES (?,?)"
-        ).bind(token, player.id).run();
-
-        return json({
-          token,
-          player: {
-            id: player.id,
-            name: player.name,
-            money: player.money,
-            x: player.x,
-            z: player.z
-          }
-        });
-      }
-
-      if (path === "/api/me") {
-        const player = await getPlayer(request, env);
-        if (!player) return json({ error: "לא מחובר" }, 401);
-        return json({ player });
-      }
-
-      if (path === "/api/logout" && request.method === "POST") {
-        const auth = request.headers.get("Authorization") || "";
-        const token = auth.replace(/^Bearer\s+/i, "");
-        if (token) {
-          await env.DB.prepare("DELETE FROM sessions WHERE token = ?").bind(token).run();
-        }
-        return json({ success: true });
-      }
-
-      if (path === "/api/world") {
-        const player = await getPlayer(request, env);
-        if (!player) return json({ error: "לא מחובר" }, 401);
-        return json({ player, places: [
-          { id: "center", name: "כיכר העיר", x: 0, z: 0 },
-          { id: "market", name: "השוק העירוני", x: 100, z: -80 },
-          { id: "station", name: "התחנה המרכזית", x: -110, z: -70 },
-          { id: "gym", name: "מכון הכושר", x: 100, z: 100 },
-          { id: "park", name: "הפארק העירוני", x: -100, z: 100 },
-          { id: "bank", name: "הבנק", x: 0, z: -160 },
-          { id: "hospital", name: "בית החולים", x: 190, z: 0 }
-        ]});
-      }
-
-      if (path === "/api/position" && request.method === "POST") {
-        const player = await getPlayer(request, env);
-        if (!player) return json({ error: "לא מחובר" }, 401);
-
-        const body = await request.json();
-        const x = Math.max(-500, Math.min(500, Number(body.x) || 0));
-        const z = Math.max(-500, Math.min(500, Number(body.z) || 0));
-
-        await env.DB.prepare(
-          "UPDATE players SET x = ?, z = ? WHERE id = ?"
-        ).bind(x, z, player.id).run();
-
-        return json({ success: true });
-      }
-
-      return json({ error: "הנתיב לא נמצא" }, 404);
-    } catch (error) {
-      return json({ error: "שגיאת שרת", details: String(error.message || error) }, 500);
-    }
-  }
+ async fetch(request,env){
+  try{return await handle(request,env)}
+  catch(error){return json({error:"אירעה שגיאה בשרת",details:error.message},500)}
+ }
 };
