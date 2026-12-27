@@ -1476,5 +1476,73 @@ const prev=extra;extra=(dt,t)=>{prev(dt,t);
 const ready=()=>streets.length>0;
 })();
 </script>
+<script>
+(function(){
+// ===== מנגינות מקוריות, מנוגנות על ידי הדפדפן (בלי קבצים) =====
+// כל תיבה: 8 שמיניות. "-" ממשיך את הצליל, "." הפסקה. בס: תו שורש לכל תיבה
+const TUNES=[
+ {n:"בדרך",k:"drive",bpm:126,w:"triangle",beat:1,bass:"C3 G2 A2 F2 C3 G2 F2 G2",
+  m:"E4 G4 C5 - B4 G4 A4 G4|D4 G4 B4 - A4 G4 F#4 G4|C5 - B4 A4 E4 - A4 B4|C5 A4 F4 A4 G4 - . .|E4 G4 C5 - E5 D5 C5 G4|B4 - D5 B4 G4 - A4 B4|C5 - A4 F4 A4 - C5 -|D5 C5 B4 A4 G4 - . ."},
+ {n:"כביש פתוח",k:"drive",bpm:108,w:"sawtooth",beat:1,bass:"A2 F2 C3 G2 A2 F2 G2 A2",
+  m:"A4 - E4 - A4 B4 C5 -|C5 - A4 - F4 - A4 C5|E5 - D5 C5 G4 - - -|D5 - B4 - G4 A4 B4 -|C5 - B4 A4 E5 - - D5|C5 - - A4 F4 - A4 -|B4 - D5 - G5 - F5 D5|E5 - C5 - A4 - - ."},
+ {n:"טיול ברחוב",k:"walk",bpm:96,w:"triangle",beat:0,bass:"F2 C3 D3 A#2 F2 C3 A#2 C3",
+  m:"A4 - C5 - A4 G4 F4 -|G4 - E4 - C4 - E4 G4|F4 - A4 - D5 - C5 A4|A#4 - - A4 G4 - . .|A4 - C5 - F5 - E5 C5|D5 C5 G4 - E4 - G4 -|A#4 - D5 - A#4 A4 G4 F4|G4 - - - C4 - . ."},
+ {n:"ניגון שמח",k:"walk",bpm:132,w:"square",beat:1,bass:"D3 D3 G2 D3 G2 C3 D#3 D3",
+  m:"D4 D#4 F#4 G4 A4 - A4 -|A#4 A4 G4 F#4 A4 - D4 -|G4 - A#4 A4 G4 F#4 G4 A4|F#4 D#4 D4 - A4 - . .|A#4 - D5 A#4 A4 G4 A4 -|C5 A#4 A4 G4 A#4 - G4 -|G4 A4 A#4 - A4 G4 F#4 D#4|D4 - F#4 - D4 - . ."},
+ {n:"ערב שקט",k:"night",bpm:72,w:"sine",beat:0,bass:"A2 D3 G2 C3 F2 D3 E3 A2",
+  m:"E5 - - C5 A4 - - -|D5 - - A4 F4 - - -|D5 - - B4 G4 - A4 B4|C5 - - - G4 - - -|A4 - C5 - F5 - E5 -|D5 - - F5 E5 - D5 -|E5 - - B4 G#4 - B4 -|A4 - - - - - . ."},
+ {n:"משחק קלאסי",k:"drive",bpm:150,w:"square",beat:1,bass:"C3 A2 F2 G2 C3 A2 D3 G2",
+  m:"C5 E5 G5 E5 C5 . G4 .|A4 C5 E5 C5 A4 . E4 .|F4 A4 C5 F5 E5 D5 C5 A4|G4 B4 D5 G5 F5 - D5 .|E5 . E5 . C5 E5 G5 .|A5 G5 E5 C5 A4 - C5 -|D5 F5 A5 F5 D5 C5 A4 F4|G4 A4 B4 D5 C5 - . ."}];
+
+const SEMI={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+const freq=s=>{const m=/^([A-G])(#?)(\d)$/.exec(s);return 440*Math.pow(2,((+m[3]+1)*12+SEMI[m[1]]+(m[2]?1:0)-69)/12)};
+for(const t of TUNES){t.steps=t.m.replace(/\|/g," ").trim().split(/\s+/);t.roots=t.bass.split(" ")}
+
+const cfg={on:true,vol:.5,pick:-1};try{Object.assign(cfg,JSON.parse(localStorage.getItem("tal_music")||"{}"))}catch(e){}
+const save=()=>{try{localStorage.setItem("tal_music",JSON.stringify(cfg))}catch(e){}};
+let ac=null,out,noise,cur=-1,step=0,at=0,loops=0,count=0;
+function start(){
+ if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();out=ac.createGain();out.connect(ac.destination);
+  noise=ac.createBuffer(1,ac.sampleRate*.2,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;level()}
+ if(ac.state==="suspended")ac.resume()}
+const level=()=>{if(out)out.gain.value=cfg.on?cfg.vol*.5:0};
+function note_(f,t,d,type,v){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(out);o.start(t);o.stop(t+d+.05);count++}
+function tick_(t,v,hz){const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noise;f.type="highpass";f.frequency.value=hz;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.07);s.connect(f);f.connect(g);g.connect(out);s.start(t);s.stop(t+.1)}
+
+// בחירה אוטומטית לפי המצב: נהיגה, הליכה או לילה
+const place=()=>mode!=="walk"?"drive":night?"night":"walk";
+let kind="",turn=0;
+function choose_(){if(cfg.pick>=0)return cfg.pick;const list=TUNES.map((t,i)=>i).filter(i=>TUNES[i].k===kind);return list[turn%list.length]}
+setInterval(()=>{
+ if(!ac||ac.state!=="running"||!cfg.on||document.hidden||document.getElementById("login").style.display!=="none")return;
+ const k=place();if(k!==kind){kind=k;turn=0;loops=0}
+ const want=choose_();if(want!==cur){cur=want;step=0;loops=0;at=ac.currentTime+.1}
+ if(at<ac.currentTime)at=ac.currentTime+.05;
+ while(at<ac.currentTime+.25){
+  const t=TUNES[cur],len=30/t.bpm,s=t.steps[step],bar=Math.floor(step/8),i=step%8;
+  if(s!=="-"&&s!=="."){let n=1;while(t.steps[step+n]==="-")n++;note_(freq(s),at,len*n*.95+.05,t.w,t.w==="square"||t.w==="sawtooth"?.11:.3)}
+  if(i===0||i===4)note_(freq(t.roots[bar]),at,len*3,"triangle",.32);
+  if(i===2||i===6)note_(freq(t.roots[bar])*1.5,at,len*1.5,"triangle",.2);
+  if(t.beat){tick_(at,i%2?.05:.1,7000);if(i===2||i===6)tick_(at,.18,1800)}
+  at+=len;step++;
+  if(step>=t.steps.length){step=0;loops++;if(cfg.pick<0&&loops>=2){turn++;loops=0;break}}
+ }
+},60);
+for(const e of["pointerdown","keydown","touchend"])addEventListener(e,()=>{if(cfg.on)start()},true);
+
+// אפליקציית מוזיקה בטלפון
+const home=$("home"),app=$("app");
+const el=(tag,text,parent,css)=>{const d=document.createElement(tag);d.textContent=text||"";if(css)d.style.cssText=css;parent.appendChild(d);return d};
+function screen(){
+ home.hidden=true;app.hidden=false;app.textContent="";el("button","‹ חזרה",app).onclick=()=>{app.hidden=true;home.hidden=false};el("h3","🎵 מוזיקה",app);
+ el("button",cfg.on?"⏸ לעצור":"▶ להפעיל",app).onclick=()=>{cfg.on=!cfg.on;save();start();level();screen()};
+ const row=(label,i)=>el("button",(cfg.pick===i?"✓ ":"")+label,app).onclick=()=>{cfg.pick=i;cfg.on=true;save();start();level();screen()};
+ row("אוטומטי לפי נהיגה והליכה",-1);TUNES.forEach((t,i)=>row(t.n,i));
+ el("div","עוצמה",app);const r=el("input","",app,"width:100%");r.type="range";r.min=0;r.max=1;r.step=.05;r.value=cfg.vol;r.oninput=()=>{cfg.vol=+r.value;save();start();level()};
+}
+const b=el("button","מוזיקה",home);b.id="musicapp";b.dataset.i="🎵";b.onclick=screen;
+window.MUSIC={TUNES,state:()=>({on:cfg.on,ctx:ac&&ac.state,tune:cur,notes:count})};
+})();
+</script>
 </body>
 </html>
