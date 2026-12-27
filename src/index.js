@@ -1,4 +1,3 @@
-
 const HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
   "Access-Control-Allow-Origin": "*",
@@ -12,11 +11,12 @@ const PAGE = `<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>TEL AVIV LIFE</title>
+<link href="https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
-body{margin:0;overflow:hidden;background:#91b8cf;font-family:Arial,sans-serif;color:#172033}
+html,body,#game{width:100%;height:100%;margin:0;overflow:hidden}
+body{font-family:Arial,sans-serif;background:#b5d3e2;color:#172033}
 #game{position:fixed;inset:0}
-canvas{display:block}
 #auth{position:fixed;inset:0;z-index:20;background:linear-gradient(#153a55,#75a9b8);display:flex;align-items:center;justify-content:center;padding:20px}
 .panel{background:white;border-radius:18px;padding:25px;width:min(390px,100%);box-shadow:0 12px 40px #0004}
 h1{margin-top:0;text-align:center}
@@ -39,24 +39,27 @@ button.secondary{background:#475569}
 #stick{position:absolute;width:48px;height:48px;left:39px;top:39px;border-radius:50%;background:#fff;border:3px solid #2563eb;pointer-events:none}
 #ride{position:fixed;bottom:35px;left:175px;width:115px;height:55px;border-radius:14px;z-index:5}
 #target{position:fixed;top:65px;left:12px;background:#102c40dd;color:white;padding:9px 12px;border-radius:10px;z-index:4}
-#toast{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);background:#102c40ee;color:white;padding:12px 18px;border-radius:12px;display:none;z-index:30}
-#mapBox{position:fixed;bottom:15px;right:15px;width:190px;height:190px;background:#e8e5d8;border:3px solid white;border-radius:12px;overflow:hidden;z-index:4;box-shadow:0 3px 15px #0008}
+#toast{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);background:#102c40ee;color:white;padding:12px 18px;border-radius:12px;display:none;z-index:30;max-width:90%;text-align:center}
+#mapBox{position:fixed;bottom:15px;right:15px;width:175px;height:175px;background:#e8e5d8;border:3px solid white;border-radius:12px;overflow:hidden;z-index:4;box-shadow:0 3px 15px #0008}
 #mapCanvas{width:100%;height:100%;display:block}
 #mapLabel{position:absolute;top:5px;right:7px;background:#102c40d9;color:white;padding:4px 7px;border-radius:5px;font-size:11px}
-#status{position:fixed;top:65px;right:12px;background:#102c40dd;color:white;padding:8px 11px;border-radius:9px;font-size:12px;z-index:4}
+#status{position:fixed;top:65px;right:12px;background:#102c40dd;color:white;padding:8px 11px;border-radius:9px;font-size:12px;z-index:4;max-width:80%}
+#loading{position:fixed;inset:0;background:#102c40dd;color:white;display:flex;align-items:center;justify-content:center;text-align:center;z-index:15;padding:25px;font-size:18px}
 @media(max-width:600px){
- #help{display:none}
- #top{top:7px;right:7px;left:7px}
- .pill{font-size:12px;padding:8px}
- #mapBox{width:145px;height:145px;bottom:12px;right:12px}
- #joystick{width:115px;height:115px;bottom:18px;left:15px}
- #stick{left:32px;top:32px}
- #ride{left:140px;bottom:28px;width:95px}
+#help{display:none}
+#top{top:7px;right:7px;left:7px}
+.pill{font-size:12px;padding:8px}
+#mapBox{width:135px;height:135px;bottom:12px;right:12px}
+#joystick{width:115px;height:115px;bottom:18px;left:15px}
+#stick{left:32px;top:32px}
+#ride{left:140px;bottom:28px;width:95px}
 }
 </style>
 </head>
 <body>
 <div id="game"></div>
+
+<div id="loading">טוען את תל אביב התלת־ממדית...<br>זה עשוי לקחת מעט זמן.</div>
 
 <div id="auth">
  <div class="panel">
@@ -93,6 +96,8 @@ button.secondary{background:#475569}
  <button id="shopBtn">🛒 חנות</button>
  <button id="workBtn">💼 עבודה</button>
  <button id="centerBtn">📍 מרכז תל אביב</button>
+ <button id="marketBtn">🛍️ השוק</button>
+ <button id="beachBtn">🏖️ חוף הים</button>
  <button id="rideBtn">🚗 כניסה / יציאה מרכב</button>
  <hr>
  <p>החשבון שלי</p>
@@ -103,41 +108,53 @@ button.secondary{background:#475569}
 <div id="status" class="hidden">טוען את העיר...</div>
 <div id="joystick" class="hidden"><div id="stick"></div></div>
 <button id="ride" class="hidden">🚗 רכב</button>
-<div id="help" class="hidden">WASD לתנועה · עכבר לסיבוב · גלגלת לזום · E להיכנס לרכב</div>
+<div id="help" class="hidden">WASD לתנועה · גרירת עכבר לסיבוב · גלגלת לזום · E לרכב</div>
 <div id="mapBox" class="hidden">
- <canvas id="mapCanvas" width="380" height="380"></canvas>
+ <canvas id="mapCanvas" width="350" height="350"></canvas>
  <div id="mapLabel">מפת תל אביב</div>
 </div>
 <div id="toast"></div>
 
-<script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+<script>
+const ION_TOKEN = __ION_TOKEN__;
+const BUILDINGS_ASSET_ID = 96188;
 
-let token=localStorage.getItem("telaviv_token")||"";
-let player=null,money=5000;
-let scene,camera,renderer,character,vehicle;
-let cars=[];
-let angle=0,pitch=.22,cameraDistance=8;
-let moveX=0,moveZ=0,lastTime=0;
-let dragging=false,lastPointerX=0,lastPointerY=0;
-let driving=false;
-let mapData=null;
-let mapCenter={lat:32.075,lon:34.775};
-let worldReady=false;
-let destination=null;
+let token = localStorage.getItem("telaviv_token") || "";
+let player = null;
+let money = 5000;
+let viewer = null;
+let character = null;
+let vehicle = null;
+let driving = false;
+let angle = 0;
+let pitch = -0.32;
+let cameraDistance = 13;
+let moveX = 0;
+let moveZ = 0;
+let lastTime = performance.now();
+let dragging = false;
+let lastPointerX = 0;
+let lastPointerY = 0;
+let destination = null;
+let roads = [];
+let pedestrians = [];
+let traffic = [];
+let worldReady = false;
+let npcClock = 0;
 
-const $=id=>document.getElementById(id);
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const CENTER = {lat:32.075,lon:34.775};
+const SCALE = 1;
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 
 function message(t){$("message").textContent=t}
+function status(t){$("status").textContent=t}
 function toast(t){
  $("toast").textContent=t;
  $("toast").style.display="block";
  clearTimeout(toast.timer);
- toast.timer=setTimeout(()=>$("toast").style.display="none",2600);
+ toast.timer=setTimeout(()=>$("toast").style.display="none",2800);
 }
-
-function status(t){$("status").textContent=t}
 
 async function api(path,method="GET",data=null){
  const options={method,headers:{"Content-Type":"application/json"}};
@@ -205,7 +222,7 @@ async function enterGame(){
   $("money").textContent=money;
   $("auth").classList.add("hidden");
   ["top","joystick","ride","help","target","mapBox","status"].forEach(id=>$(id).classList.remove("hidden"));
-  startWorld();
+  await startWorld();
  }catch(e){
   token="";
   localStorage.removeItem("telaviv_token");
@@ -235,409 +252,491 @@ async function action(type){
 }
 $("workBtn").onclick=()=>action("work");
 $("shopBtn").onclick=()=>action("buy_food");
-$("homeBtn").onclick=()=>{
+
+function setDestination(lat,lon,name){
+ destination={lat,lon,name};
+ $("targetName").textContent=name;
  $("side").classList.remove("open");
- setDestination(0,0,"הבית שלי");
-};
-$("centerBtn").onclick=()=>{
- $("side").classList.remove("open");
- setDestination(0,0,"מרכז תל אביב");
-};
+ toast("היעד נבחר: "+name);
+}
+$("homeBtn").onclick=()=>setDestination(CENTER.lat,CENTER.lon,"הבית שלי");
+$("centerBtn").onclick=()=>setDestination(CENTER.lat,CENTER.lon,"מרכז תל אביב");
+$("marketBtn").onclick=()=>setDestination(32.0685,34.7695,"השוק");
+$("beachBtn").onclick=()=>setDestination(32.0785,34.765,"חוף הים");
 $("rideBtn").onclick=toggleDriving;
 $("ride").onclick=toggleDriving;
 
-function setDestination(x,z,name){
- destination=new THREE.Vector3(x,0,z);
- $("targetName").textContent=name;
- $("side").classList.remove("open");
- toast("היעד נבחר במפה");
+function offsetPosition(lat,lon,east,north){
+ const lat2=lat+north/111320;
+ const lon2=lon+east/(111320*Math.cos(lat*Math.PI/180));
+ return {lat:lat2,lon:lon2};
+}
+function movePoint(point,east,north){
+ const p=offsetPosition(point.lat,point.lon,east,north);
+ point.lat=p.lat;
+ point.lon=p.lon;
+}
+function distanceMeters(a,b){
+ const north=(a.lat-b.lat)*111320;
+ const east=(a.lon-b.lon)*111320*Math.cos(a.lat*Math.PI/180);
+ return Math.hypot(north,east);
+}
+function cart(lat,lon,height){
+ return Cesium.Cartesian3.fromDegrees(lon,lat,height||0);
+}
+function setEntityPosition(entity,lat,lon,height){
+ entity.position=cart(lat,lon,height||0);
 }
 
-/* יצירת עולם תלת-ממדי */
-function mat(color,roughness=.85){
- return new THREE.MeshStandardMaterial({color,roughness});
+function createHuman(lat,lon,shirtColor,skinColor,pantsColor){
+ const group={lat,lon,heading:Math.random()*Math.PI*2,speed:0.45+Math.random()*0.5,phase:Math.random()*6.28,wait:0,parts:[]};
+ const shirt=Cesium.Color.fromCssColorString(shirtColor);
+ const skin=Cesium.Color.fromCssColorString(skinColor);
+ const pants=Cesium.Color.fromCssColorString(pantsColor);
+
+ function part(name,height,radii,color){
+  const e=viewer.entities.add({
+   name:name,
+   position:cart(lat,lon,height),
+   ellipsoid:{
+    radii:new Cesium.Cartesian3(radii[0],radii[1],radii[2]),
+    material:color,
+    outline:true,
+    outlineColor:Cesium.Color.BLACK.withAlpha(0.12)
+   }
+  });
+  group.parts.push({entity:e,height});
+  return e;
+ }
+
+ // גוף, ראש, ידיים ורגליים – דמות תלת־ממדית
+ part("גוף",1.05,[0.24,0.16,0.39],shirt);
+ part("ראש",1.63,[0.17,0.17,0.19],skin);
+ part("רגל ימין",0.43,[0.105,0.12,0.31],pants);
+ part("רגל שמאל",0.43,[0.105,0.12,0.31],pants);
+ part("יד ימין",1.02,[0.085,0.09,0.31],shirt);
+ part("יד שמאל",1.02,[0.085,0.09,0.31],shirt);
+
+ group.update=function(time,dt){
+  if(group.wait>0){
+   group.wait-=dt;
+   return;
+  }
+  group.phase+=dt*group.speed*5;
+  if(Math.random()<0.002)group.wait=1.5+Math.random()*3;
+  if(Math.random()<0.008)group.heading+=(Math.random()-.5)*1.8;
+
+  const forward=group.speed*dt;
+  const east=Math.sin(group.heading)*forward;
+  const north=Math.cos(group.heading)*forward;
+  movePoint(group,east,north);
+
+  // שמירה על אזור המשחק
+  if(distanceMeters(group,{lat:CENTER.lat,lon:CENTER.lon})>190){
+   group.heading+=Math.PI;
+   movePoint(group,-east*2,-north*2);
+  }
+
+  const side=Math.cos(group.heading);
+  const front=Math.sin(group.heading);
+  const swing=Math.sin(group.phase)*0.12;
+
+  const positions=[
+   [0,0,1.05],
+   [0,0,1.63],
+   [-0.12+swing,0,0.43],
+   [0.12-swing,0,0.43],
+   [-0.27-swing,0,1.02],
+   [0.27+swing,0,1.02]
+  ];
+
+  group.parts.forEach((p,i)=>{
+   const v=positions[i];
+   const eastOffset=v[0]*side+v[1]*front;
+   const northOffset=v[0]*front-v[1]*side;
+   const pos=offsetPosition(group.lat,group.lon,eastOffset,northOffset);
+   setEntityPosition(p.entity,pos.lat,pos.lon,v[2]);
+  });
+ };
+
+ return group;
 }
-function addBox(w,h,d,color,x,y,z,material=null){
- const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material||mat(color));
- m.position.set(x,y,z);
- m.castShadow=true;
- m.receiveShadow=true;
- scene.add(m);
- return m;
-}
-function addLine(points,color,width=1){
- const geo=new THREE.BufferGeometry().setFromPoints(points);
- const line=new THREE.Line(geo,new THREE.LineBasicMaterial({color,linewidth:width}));
- scene.add(line);
- return line;
-}
-function addTree(x,z){
- const trunk=new THREE.Mesh(
-  new THREE.CylinderGeometry(.13,.23,2.2,9),
-  mat(0x654329)
- );
- trunk.position.set(x,1.1,z);
- trunk.castShadow=true;
- scene.add(trunk);
- for(let i=0;i<5;i++){
-  const crown=new THREE.Mesh(
-   new THREE.IcosahedronGeometry(.65+Math.random()*.35,2),
-   new THREE.MeshStandardMaterial({color:[0x315e32,0x39743c,0x477d3b][i%3],roughness:1})
+
+function createPedestrians(){
+ const shirts=["#24558a","#a34b35","#387b56","#6c477f","#d0a34c","#eeeeea","#303b48","#b45b83"];
+ const skins=["#d5a17d","#bd8967","#edc5a0","#95674e"];
+ const pants=["#252c36","#343c48","#454545","#263b35"];
+
+ for(let i=0;i<22;i++){
+  const lat=CENTER.lat+(Math.random()-.5)*0.0026;
+  const lon=CENTER.lon+(Math.random()-.5)*0.0034;
+  const npc=createHuman(
+   lat,lon,
+   shirts[i%shirts.length],
+   skins[i%skins.length],
+   pants[i%pants.length]
   );
-  crown.position.set(x+(Math.random()-.5)*.65,2.2+Math.random()*1.1,z+(Math.random()-.5)*.65);
-  crown.scale.set(1,1.15,1);
-  crown.castShadow=true;
-  scene.add(crown);
+  pedestrians.push(npc);
  }
-}
-function addBuilding(x,z,w,d,h,color){
- const building=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color,.8));
- building.position.set(x,h/2,z);
- building.castShadow=true;
- building.receiveShadow=true;
- scene.add(building);
-
- const roof=new THREE.Mesh(new THREE.BoxGeometry(w+.12,.18,d+.12),mat(0xc9c3b7));
- roof.position.set(x,h+.08,z);
- scene.add(roof);
-
- const floors=Math.max(1,Math.floor(h/3));
- const cols=Math.max(1,Math.floor(w/1.8));
- for(let f=0;f<floors;f++){
-  for(let c=0;c<cols;c++){
-   const wx=x-w/2+.9+c*1.8;
-   const wy=1.1+f*2.8;
-   if(wy>h-.6)continue;
-   const win=new THREE.Mesh(
-    new THREE.PlaneGeometry(.85,1.15),
-    new THREE.MeshStandardMaterial({color:0x7199a8,metalness:.25,roughness:.25})
-   );
-   win.position.set(wx,wy,z-d/2-.012);
-   scene.add(win);
-   const win2=win.clone();
-   win2.position.z=z+d/2+.012;
-   win2.rotation.y=Math.PI;
-   scene.add(win2);
-  }
- }
-}
-function addRoad(points,width=7){
- if(points.length<2)return;
- const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(p.x,.055,p.z)));
- const mesh=new THREE.Mesh(
-  new THREE.TubeGeometry(curve,Math.max(12,points.length*3),width/2,4,false),
-  mat(0x35383b)
- );
- mesh.scale.y=.02;
- mesh.position.y=.03;
- mesh.receiveShadow=true;
- scene.add(mesh);
-}
-function makeCharacter(){
- const g=new THREE.Group();
- const body=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.85,5,10),mat(0x244e91));
- body.position.y=1.25;
- body.castShadow=true;
- g.add(body);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.3,16,12),mat(0xd9ad85));
- head.position.y=2.12;
- head.castShadow=true;
- g.add(head);
- const legs=new THREE.Mesh(new THREE.BoxGeometry(.58,.7,.32),mat(0x252b35));
- legs.position.y=.4;
- g.add(legs);
- g.position.set(0,0,0);
- scene.add(g);
- return g;
-}
-function makeCar(color=0xb72c24){
- const g=new THREE.Group();
- const body=new THREE.Mesh(new THREE.BoxGeometry(1.9,.65,3.7),mat(color,.45));
- body.position.y=.75;
- body.castShadow=true;
- g.add(body);
- const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.5,.72,1.9),new THREE.MeshStandardMaterial({color:0x8ca7b2,metalness:.3,roughness:.2}));
- cabin.position.set(0,1.35,-.15);
- cabin.castShadow=true;
- g.add(cabin);
- for(const x of [-.95,.95]){
-  for(const z of [-1.2,1.2]){
-   const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.22,16),mat(0x171717));
-   wheel.rotation.z=Math.PI/2;
-   wheel.position.set(x,.4,z);
-   g.add(wheel);
-  }
- }
- scene.add(g);
- return g;
-}
-function makeCars(){
- const colors=[0xc53d30,0xe4e4df,0x273d56,0xd2b34d,0x222222,0x477d72];
- for(let i=0;i<12;i++){
-  const car=makeCar(colors[i%colors.length]);
-  const axis=i%2;
-  car.position.set(axis?(-55+i*9):(-65+i*11),0,axis?(-60+i*11):(-55+i*9));
-  car.rotation.y=axis?Math.PI/2:0;
-  cars.push({mesh:car,axis,speed:2.5+Math.random()*2,offset:i*13});
- }
+ status("התושבים נכנסו לעיר");
 }
 
-/* מיקום גיאוגרפי -> מיקום בעולם */
-const SCALE=90000;
-function project(lat,lon){
- return {
-  x:(lon-mapCenter.lon)*Math.cos(mapCenter.lat*Math.PI/180)*SCALE,
-  z:-(lat-mapCenter.lat)*SCALE
+function createPlayer(){
+ const shirt=Cesium.Color.fromCssColorString("#1859a9");
+ const skin=Cesium.Color.fromCssColorString("#d9ad85");
+ const pants=Cesium.Color.fromCssColorString("#252b35");
+
+ character={
+  lat:CENTER.lat,
+  lon:CENTER.lon,
+  heading:0,
+  entity:viewer.entities.add({
+   name:"השחקן",
+   position:cart(CENTER.lat,CENTER.lon,1.05),
+   ellipsoid:{
+    radii:new Cesium.Cartesian3(0.32,0.32,0.78),
+    material:shirt,
+    outline:true,
+    outlineColor:Cesium.Color.WHITE
+   }
+  }),
+  head:viewer.entities.add({
+   position:cart(CENTER.lat,CENTER.lon,1.9),
+   ellipsoid:{radii:new Cesium.Cartesian3(0.22,0.22,0.23),material:skin}
+  }),
+  legs:viewer.entities.add({
+   position:cart(CENTER.lat,CENTER.lon,0.35),
+   ellipsoid:{radii:new Cesium.Cartesian3(0.27,0.27,0.38),material:pants}
+  })
  };
 }
-function createOSMBuilding(el){
- if(!el.geometry||el.geometry.length<3)return;
- const pts=el.geometry.map(p=>project(p.lat,p.lon));
- const center=pts.reduce((a,p)=>({x:a.x+p.x/pts.length,z:a.z+p.z/pts.length}),{x:0,z:0});
- const shape=new THREE.Shape();
- shape.moveTo(pts[0].x-center.x,-(pts[0].z-center.z));
- for(let i=1;i<pts.length;i++)shape.lineTo(pts[i].x-center.x,-(pts[i].z-center.z));
- shape.closePath();
- const height=parseFloat(el.tags?.height)||((parseInt(el.tags?.["building:levels"])||3)*3);
- const geometry=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false});
- const mesh=new THREE.Mesh(geometry,mat(0xd4c6ae));
- mesh.rotation.x=-Math.PI/2;
- mesh.position.set(center.x,0,center.z);
- mesh.castShadow=true;
- mesh.receiveShadow=true;
- scene.add(mesh);
+
+function createVehicle(){
+ vehicle={
+  lat:CENTER.lat,
+  lon:CENTER.lon,
+  heading:0,
+  parts:[]
+ };
+ const body=viewer.entities.add({
+  name:"הרכב שלי",
+  position:cart(vehicle.lat,vehicle.lon,0.7),
+  box:{
+   dimensions:new Cesium.Cartesian3(2,4,1.2),
+   material:Cesium.Color.fromCssColorString("#1764a4"),
+   outline:true,
+   outlineColor:Cesium.Color.WHITE
+  },
+  orientation:Cesium.Transforms.headingPitchRollQuaternion(
+   cart(vehicle.lat,vehicle.lon,0),
+   new Cesium.HeadingPitchRoll(0,0,0)
+  )
+ });
+ vehicle.entity=body;
+ vehicle.visible=false;
+ body.show=false;
 }
-function createOSMRoad(el){
- if(!el.geometry||el.geometry.length<2)return;
- const pts=el.geometry.map(p=>project(p.lat,p.lon));
- const points=pts.map(p=>new THREE.Vector3(p.x,.07,p.z));
- const type=el.tags?.highway;
- const width=type==="primary"?9:type==="secondary"?7:type==="tertiary"?6:4.5;
- const curve=new THREE.CatmullRomCurve3(points);
- const mesh=new THREE.Mesh(
-  new THREE.TubeGeometry(curve,Math.max(8,points.length*2),width/2,5,false),
-  mat(0x393b3e)
+
+function updateVehicle(){
+ if(!vehicle)return;
+ vehicle.entity.position=cart(vehicle.lat,vehicle.lon,0.7);
+ vehicle.entity.orientation=Cesium.Transforms.headingPitchRollQuaternion(
+  cart(vehicle.lat,vehicle.lon,0),
+  new Cesium.HeadingPitchRoll(vehicle.heading,0,0)
  );
- mesh.scale.y=.02;
- mesh.position.y=.04;
- mesh.receiveShadow=true;
- scene.add(mesh);
 }
-function createFallbackCity(){
- const ground=new THREE.Mesh(new THREE.PlaneGeometry(260,260),mat(0x81916c));
- ground.rotation.x=-Math.PI/2;
- ground.receiveShadow=true;
- scene.add(ground);
- for(let i=-5;i<=5;i++){
-  const p=i*22;
-  addBox(7,.08,260,0x36393c,p,.05,0);
-  addBox(260,.08,7,0x36393c,0,.05,p);
-  addBox(1,.1,260,0xc3bba7,p-5,.06,0);
-  addBox(1,.1,260,0xc3bba7,p+5,.06,0);
- }
- for(let x=-110;x<=110;x+=22){
-  for(let z=-110;z<=110;z+=22){
-   if(Math.abs(x)<15&&Math.abs(z)<15)continue;
-   addBuilding(x+7,z+7,10,10,9+(Math.abs(x+z)%4)*3,0xd7c6ae);
-   if((x+z)%2===0)addTree(x-4,z+4);
-  }
- }
-}
-async function loadOSMCity(){
- status("טוען רחובות ובניינים מתל אביב...");
- const query=\`[out:json][timeout:25];
- (
- way["highway"~"^(primary|secondary|tertiary|residential|living_street|service)$"](32.065,34.755,32.09,34.795);
- way["building"](32.065,34.755,32.09,34.795);
- );
- out body geom;\`;
- try{
-  const response=await fetch("https://overpass-api.de/api/interpreter",{
-   method:"POST",
-   headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},
-   body:"data="+encodeURIComponent(query)
-  });
-  if(!response.ok)throw Error("שירות המפות לא זמין");
-  const data=await response.json();
-  const elements=data.elements||[];
-  let roads=0,buildings=0;
-  for(const el of elements){
-   if(el.tags?.building){
-    createOSMBuilding(el);buildings++;
-   }else if(el.tags?.highway){
-    createOSMRoad(el);roads++;
+
+function createTraffic(){
+ const colors=["#c53d30","#e4e4df","#273d56","#d2b34d","#222222","#477d72"];
+ for(let i=0;i<9;i++){
+  const lat=CENTER.lat+(Math.random()-.5)*0.002;
+  const lon=CENTER.lon+(Math.random()-.5)*0.002;
+  const entity=viewer.entities.add({
+   name:"רכב עירוני",
+   position:cart(lat,lon,0.55),
+   box:{
+    dimensions:new Cesium.Cartesian3(1.8,3.8,1.2),
+    material:Cesium.Color.fromCssColorString(colors[i%colors.length])
    }
-  }
-  if(roads===0||buildings===0)throw Error("לא התקבלו מספיק נתוני מפה");
-  status("תל אביב נטענה · "+buildings+" מבנים · "+roads+" רחובות");
-  mapData=elements;
-  return true;
- }catch(e){
-  console.warn("OSM unavailable:",e);
-  status("נתוני תל אביב לא נטענו · מוצגת עיר חלופית");
-  createFallbackCity();
-  toast("לא הצלחנו לטעון את מפת תל אביב. מוצגת מפה חלופית.");
-  return false;
+  });
+  traffic.push({
+   entity,lat,lon,
+   heading:Math.random()*6.28,
+   speed:1.5+Math.random()*2.5,
+   phase:i
+  });
  }
 }
 
-function setupLights(){
- scene.background=new THREE.Color(0x9fc8df);
- scene.fog=new THREE.Fog(0x9fc8df,100,360);
- scene.add(new THREE.HemisphereLight(0xffffff,0x65745c,2));
- const sun=new THREE.DirectionalLight(0xfff0d8,2.4);
- sun.position.set(-80,120,60);
- sun.castShadow=true;
- sun.shadow.mapSize.set(2048,2048);
- sun.shadow.camera.left=-150;
- sun.shadow.camera.right=150;
- sun.shadow.camera.top=150;
- sun.shadow.camera.bottom=-150;
- scene.add(sun);
-}
-function startWorld(){
- const root=$("game");
- root.innerHTML="";
- scene=new THREE.Scene();
- camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,900);
- renderer=new THREE.WebGLRenderer({antialias:true});
- renderer.setSize(innerWidth,innerHeight);
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
- renderer.shadowMap.enabled=true;
- renderer.shadowMap.type=THREE.PCFSoftShadowMap;
- renderer.outputColorSpace=THREE.SRGBColorSpace;
- renderer.toneMapping=THREE.ACESFilmicToneMapping;
- renderer.toneMappingExposure=1.1;
- root.appendChild(renderer.domElement);
- setupLights();
- character=makeCharacter();
- vehicle=makeCar(0x1764a4);
- vehicle.visible=false;
- makeCars();
- createFallbackCity();
- loadOSMCity().then(ok=>{
-  if(ok){
-   // המפה האמיתית מוצגת בנוסף למשטח העירוני.
-   // הרחובות והמבנים נטענים מנתוני OpenStreetMap.
+function updateTraffic(dt){
+ traffic.forEach(car=>{
+  car.phase+=dt;
+  const east=Math.sin(car.heading)*car.speed*dt;
+  const north=Math.cos(car.heading)*car.speed*dt;
+  movePoint(car,east,north);
+  if(distanceMeters(car,{lat:CENTER.lat,lon:CENTER.lon})>180){
+   car.heading+=Math.PI;
   }
+  car.entity.position=cart(car.lat,car.lon,0.55);
+  car.entity.orientation=Cesium.Transforms.headingPitchRollQuaternion(
+   cart(car.lat,car.lon,0),
+   new Cesium.HeadingPitchRoll(car.heading,0,0)
+  );
  });
- angle=0;
- pitch=.22;
- cameraDistance=8;
- lastTime=performance.now();
- worldReady=true;
- requestAnimationFrame(loop);
- setupPointerControls();
+}
+
+async function loadRoads(){
+ status("טוען כבישים ורחובות...");
+ const query='[out:json][timeout:25];(way["highway"~"^(primary|secondary|tertiary|residential|living_street|service)$"](32.065,34.755,32.09,34.795););out geom;';
+ const endpoints=[
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter"
+ ];
+ let data=null;
+
+ for(const endpoint of endpoints){
+  try{
+   const response=await fetch(endpoint,{
+    method:"POST",
+    headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},
+    body:"data="+encodeURIComponent(query)
+   });
+   if(!response.ok)continue;
+   data=await response.json();
+   if(data.elements&&data.elements.length)break;
+  }catch(e){}
+ }
+
+ if(!data||!data.elements){
+  status("הכבישים לא נטענו. המבנים עדיין יכולים להופיע.");
+  return;
+ }
+
+ let count=0;
+ for(const el of data.elements){
+  if(!el.geometry||el.geometry.length<2)continue;
+  const positions=[];
+  el.geometry.forEach(p=>positions.push(p.lon,p.lat,0.12));
+  const type=el.tags&&el.tags.highway;
+  const width=type==="primary"?8:type==="secondary"?6:type==="tertiary"?5:3.5;
+  const entity=viewer.entities.add({
+   polyline:{
+    positions:Cesium.Cartesian3.fromDegreesArrayHeights(positions),
+    width:width,
+    material:Cesium.Color.fromCssColorString("#45484b"),
+    clampToGround:false
+   }
+  });
+  roads.push(entity);
+  count++;
+ }
+ status("הכבישים נטענו · "+count+" מקטעים");
+}
+
+async function loadBuildings(){
+ status("טוען את בנייני תל אביב בתלת־ממד...");
+ try{
+  const tileset=await Cesium.Cesium3DTileset.fromIonAssetId(BUILDINGS_ASSET_ID);
+  viewer.scene.primitives.add(tileset);
+  await tileset.readyPromise;
+  status("מבני תל אביב בתלת־ממד נטענו");
+ }catch(e){
+  console.error("Buildings error",e);
+  status("לא הצלחנו לטעון את המבנים. בדוק את הרשאת Cesium ואת החיבור.");
+  toast("טעינת המבנים נכשלה. בדוק שהנכס 96188 זמין לחשבון שלך.");
+ }
+}
+
+async function startWorld(){
+ try{
+  if(!ION_TOKEN){
+   throw new Error("חסר CESIUM_TOKEN בהגדרות Worker");
+  }
+
+  Cesium.Ion.defaultAccessToken=ION_TOKEN;
+
+  viewer=new Cesium.Viewer("game",{
+   animation:false,
+   timeline:false,
+   geocoder:false,
+   homeButton:false,
+   sceneModePicker:false,
+   baseLayerPicker:false,
+   navigationHelpButton:false,
+   fullscreenButton:false,
+   infoBox:false,
+   selectionIndicator:false,
+   shouldAnimate:true,
+   terrainProvider:await Cesium.CesiumTerrainProvider.fromIonAssetId(1)
+  });
+
+  viewer.scene.globe.depthTestAgainstTerrain=false;
+  viewer.scene.globe.enableLighting=true;
+  viewer.scene.skyAtmosphere.show=true;
+  viewer.scene.fog.enabled=true;
+  viewer.scene.screenSpaceCameraController.enableRotate=false;
+  viewer.scene.screenSpaceCameraController.enableTranslate=false;
+  viewer.scene.screenSpaceCameraController.enableZoom=false;
+  viewer.scene.screenSpaceCameraController.enableTilt=false;
+  viewer.scene.screenSpaceCameraController.enableLook=false;
+
+  viewer.imageryLayers.removeAll();
+  viewer.imageryLayers.addImageryProvider(
+   new Cesium.OpenStreetMapImageryProvider({
+    url:"https://tile.openstreetmap.org/"
+   })
+  );
+
+  viewer.camera.setView({
+   destination:Cesium.Cartesian3.fromDegrees(CENTER.lon,CENTER.lat,650),
+   orientation:{
+    heading:0,
+    pitch:Cesium.Math.toRadians(-55),
+    roll:0
+   }
+  });
+
+  createPlayer();
+  createVehicle();
+  createPedestrians();
+  createTraffic();
+
+  await loadBuildings();
+  loadRoads();
+
+  worldReady=true;
+  $("loading").classList.add("hidden");
+  status("העיר מוכנה · אפשר להתחיל לשחק");
+  lastTime=performance.now();
+  requestAnimationFrame(gameLoop);
+  setupCameraControls();
+ }catch(e){
+  console.error(e);
+  $("loading").textContent="לא הצלחנו לטעון את העיר: "+e.message+" · בדוק את CESIUM_TOKEN ואת החיבור לאינטרנט.";
+  status("שגיאה בטעינת העיר");
+ }
 }
 
 function toggleDriving(){
- if(!vehicle||!character)return;
+ if(!worldReady||!vehicle||!character)return;
  if(!driving){
-  if(character.position.distanceTo(vehicle.position)>5){
-   vehicle.position.copy(character.position);
-   vehicle.position.y=0;
-   vehicle.rotation.y=character.rotation.y;
+  if(distanceMeters(character,vehicle)>5){
+   vehicle.lat=character.lat;
+   vehicle.lon=character.lon;
+   vehicle.heading=character.heading;
   }
   driving=true;
   vehicle.visible=true;
-  character.visible=false;
-  toast("נכנסת לרכב. השתמש בחצים או ב-WASD לנהיגה.");
+  vehicle.entity.show=true;
+  character.entity.show=false;
+  character.head.show=false;
+  character.legs.show=false;
+  toast("נכנסת לרכב. סע באמצעות החוגה או WASD.");
  }else{
-  character.position.copy(vehicle.position);
-  character.position.x+=2;
-  character.visible=true;
-  vehicle.visible=false;
+  const p=offsetPosition(vehicle.lat,vehicle.lon,2,0);
+  character.lat=p.lat;
+  character.lon=p.lon;
+  character.heading=vehicle.heading;
   driving=false;
+  vehicle.visible=false;
+  vehicle.entity.show=false;
+  character.entity.show=true;
+  character.head.show=true;
+  character.legs.show=true;
+  updatePlayerPosition();
   toast("יצאת מהרכב");
  }
 }
-function loop(now){
- requestAnimationFrame(loop);
- if(!renderer||!character)return;
- const dt=Math.min((now-lastTime)/1000,.05);
- lastTime=now;
- const forward=moveZ;
- const sideways=moveX;
- const speed=(driving?17:5.5)*dt;
- const direction=new THREE.Vector3(
-  Math.sin(angle)*forward+Math.cos(angle)*sideways,
-  0,
-  Math.cos(angle)*forward-Math.sin(angle)*sideways
- );
- if(direction.length()>0){
-  direction.normalize();
-  if(driving){
-   vehicle.position.addScaledVector(direction,speed);
-   vehicle.rotation.y=Math.atan2(direction.x,direction.z);
-  }else{
-   character.position.addScaledVector(direction,speed);
-   character.rotation.y=Math.atan2(direction.x,direction.z);
-  }
- }
- if(driving){
-  vehicle.position.x=clamp(vehicle.position.x,-160,160);
-  vehicle.position.z=clamp(vehicle.position.z,-160,160);
- }else{
-  character.position.x=clamp(character.position.x,-160,160);
-  character.position.z=clamp(character.position.z,-160,160);
- }
- const subject=driving?vehicle:character;
- cars.forEach(car=>{
-  car.offset+=car.speed*dt;
-  if(car.axis===0){
-   car.mesh.position.x+=car.speed*dt;
-   if(car.mesh.position.x>140)car.mesh.position.x=-140;
-  }else{
-   car.mesh.position.z+=car.speed*dt;
-   if(car.mesh.position.z>140)car.mesh.position.z=-140;
-  }
- });
- const horizontal=Math.cos(pitch)*cameraDistance;
- const vertical=Math.sin(pitch)*cameraDistance;
- const desired=new THREE.Vector3(
-  subject.position.x-Math.sin(angle)*horizontal,
-  subject.position.y+vertical+1.2,
-  subject.position.z-Math.cos(angle)*horizontal
- );
- camera.position.lerp(desired,.16);
- camera.lookAt(
-  subject.position.x,
-  subject.position.y+(driving?1.2:1.5),
-  subject.position.z
- );
- if(destination&&subject.position.distanceTo(destination)<4){
-  toast("הגעת ליעד!");
-  destination=null;
- }
- drawMiniMap(subject);
- renderer.render(scene,camera);
+function updatePlayerPosition(){
+ if(!character)return;
+ setEntityPosition(character.entity,character.lat,character.lon,1.05);
+ setEntityPosition(character.head,character.lat,character.lon,1.9);
+ setEntityPosition(character.legs,character.lat,character.lon,0.35);
 }
 
-/* שליטה במצלמה: סיבוב מהיר, 360 מעלות והטיה למעלה/למטה */
-function setupPointerControls(){
- const el=renderer.domElement;
- el.style.touchAction="none";
- el.addEventListener("pointerdown",e=>{
+function updateCamera(){
+ const subject=driving?vehicle:character;
+ if(!subject)return;
+
+ const meters=cameraDistance;
+ const north=-Math.cos(angle)*meters;
+ const east=-Math.sin(angle)*meters;
+ const pos=offsetPosition(subject.lat,subject.lon,east,north);
+ const height=meters*0.65+4;
+
+ viewer.camera.setView({
+  destination:Cesium.Cartesian3.fromDegrees(pos.lon,pos.lat,height),
+  orientation:{
+   heading:angle,
+   pitch:pitch,
+   roll:0
+  }
+ });
+}
+
+function gameLoop(now){
+ if(!worldReady||!viewer)return;
+ requestAnimationFrame(gameLoop);
+
+ const dt=Math.min((now-lastTime)/1000,0.05);
+ lastTime=now;
+ npcClock+=dt;
+
+ const forward=moveZ;
+ const sideways=moveX;
+ const speed=(driving?13:4.2)*dt;
+ const subject=driving?vehicle:character;
+
+ const east=(Math.sin(angle)*forward+Math.cos(angle)*sideways)*speed;
+ const north=(Math.cos(angle)*forward-Math.sin(angle)*sideways)*speed;
+
+ if(Math.abs(forward)+Math.abs(sideways)>0.01){
+  movePoint(subject,east,north);
+  subject.heading=Math.atan2(east,north);
+  if(driving)updateVehicle();
+  else updatePlayerPosition();
+ }
+
+ pedestrians.forEach(npc=>npc.update(npcClock,dt));
+ updateTraffic(dt);
+
+ if(destination){
+  const d=distanceMeters(subject,destination);
+  if(d<12){
+   toast("הגעת ליעד: "+destination.name);
+   destination=null;
+  }
+ }
+
+ updateCamera();
+ drawMiniMap(subject);
+}
+
+function setupCameraControls(){
+ const canvas=viewer.canvas;
+ canvas.style.touchAction="none";
+
+ canvas.addEventListener("pointerdown",e=>{
   if(e.target.closest("button"))return;
   dragging=true;
   lastPointerX=e.clientX;
   lastPointerY=e.clientY;
-  el.setPointerCapture(e.pointerId);
+  canvas.setPointerCapture(e.pointerId);
  });
- el.addEventListener("pointermove",e=>{
+ canvas.addEventListener("pointermove",e=>{
   if(!dragging)return;
   const dx=e.clientX-lastPointerX;
   const dy=e.clientY-lastPointerY;
   lastPointerX=e.clientX;
   lastPointerY=e.clientY;
-  angle-=dx*.012;
-  pitch=clamp(pitch+dy*.009,-.45,1.25);
+  angle-=dx*0.009;
+  pitch=clamp(pitch+dy*0.004,-1.05,-0.12);
  });
- el.addEventListener("pointerup",()=>dragging=false);
- el.addEventListener("pointercancel",()=>dragging=false);
- el.addEventListener("wheel",e=>{
+ canvas.addEventListener("pointerup",()=>dragging=false);
+ canvas.addEventListener("pointercancel",()=>dragging=false);
+ canvas.addEventListener("wheel",e=>{
   e.preventDefault();
-  cameraDistance=clamp(cameraDistance+e.deltaY*.012,3,22);
+  cameraDistance=clamp(cameraDistance+e.deltaY*0.018,5,35);
  },{passive:false});
 }
 
@@ -648,45 +747,30 @@ function drawMiniMap(subject){
  ctx.clearRect(0,0,w,h);
  ctx.fillStyle="#e7e4d8";
  ctx.fillRect(0,0,w,h);
- const scale=1.15;
+
+ const scale=42000;
  ctx.save();
- ctx.translate(w/2-subject.position.x*scale,h/2-subject.position.z*scale);
- ctx.strokeStyle="#b7b4a9";
- ctx.lineWidth=4;
- if(mapData){
-  for(const el of mapData){
-   if(!el.tags?.highway||!el.geometry)continue;
-   ctx.beginPath();
-   el.geometry.forEach((p,i)=>{
-    const q=project(p.lat,p.lon);
-    if(i===0)ctx.moveTo(q.x*scale,q.z*scale);
-    else ctx.lineTo(q.x*scale,q.z*scale);
-   });
-   ctx.stroke();
-  }
- }else{
-  ctx.strokeStyle="#aaa69b";
-  ctx.lineWidth=7;
-  for(let p=-140;p<=140;p+=22){
-   ctx.beginPath();ctx.moveTo(p*scale,-180*scale);ctx.lineTo(p*scale,180*scale);ctx.stroke();
-   ctx.beginPath();ctx.moveTo(-180*scale,p*scale);ctx.lineTo(180*scale,p*scale);ctx.stroke();
-  }
+ ctx.translate(w/2,h/2);
+ ctx.strokeStyle="#aaa99f";
+ ctx.lineWidth=3;
+
+ roads.forEach(()=>{});
+ // רשת רחובות כללית במפת העזר
+ for(let i=-5;i<=5;i++){
+  const p=i*35;
+  ctx.beginPath();ctx.moveTo(p,-h);ctx.lineTo(p,h);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(-w,p);ctx.lineTo(w,p);ctx.stroke();
  }
- ctx.restore();
+
+ const dx=(subject.lon-CENTER.lon)*111320*Math.cos(CENTER.lat*Math.PI/180)*scale/1000;
+ const dy=-(subject.lat-CENTER.lat)*111320*scale/1000;
  ctx.fillStyle="#df2727";
  ctx.beginPath();
- ctx.arc(w/2,h/2,9,0,Math.PI*2);
+ ctx.arc(dx,dy,8,0,Math.PI*2);
  ctx.fill();
- ctx.strokeStyle="white";
- ctx.lineWidth=3;
- ctx.stroke();
- ctx.fillStyle="#183f8c";
- ctx.font="bold 20px Arial";
- ctx.textAlign="center";
- ctx.fillText("▲",w/2,h/2-13);
+ ctx.restore();
 }
 
-/* מקלדת */
 const keys={};
 window.addEventListener("keydown",e=>{
  const k=e.key.toLowerCase();
@@ -703,15 +787,17 @@ function readKeys(){
 }
 setInterval(readKeys,30);
 
-/* חוגת תנועה: שמאל שמאלה וימין ימינה */
-const joy=$("joystick"),stick=$("stick");
+const joy=$("joystick");
+const stick=$("stick");
 let joyPointer=null;
 let joyCenter=window.innerWidth<600?32:39;
+
 function updateJoy(e){
  const r=joy.getBoundingClientRect();
  let x=e.clientX-(r.left+r.width/2);
  let y=e.clientY-(r.top+r.height/2);
- const max=42,len=Math.hypot(x,y);
+ const max=42;
+ const len=Math.hypot(x,y);
  if(len>max){x=x/len*max;y=y/len*max}
  stick.style.left=(joyCenter+x)+"px";
  stick.style.top=(joyCenter+y)+"px";
@@ -730,16 +816,14 @@ function resetJoy(){
  joyPointer=null;
  stick.style.left=joyCenter+"px";
  stick.style.top=joyCenter+"px";
- moveX=0;moveZ=0;
+ moveX=0;
+ moveZ=0;
 }
 joy.addEventListener("pointerup",resetJoy);
 joy.addEventListener("pointercancel",resetJoy);
 
 window.addEventListener("resize",()=>{
- if(!camera||!renderer)return;
- camera.aspect=innerWidth/innerHeight;
- camera.updateProjectionMatrix();
- renderer.setSize(innerWidth,innerHeight);
+ if(viewer)viewer.resize();
  joyCenter=innerWidth<600?32:39;
 });
 
@@ -776,37 +860,37 @@ async function verifyPassword(password,salt,expected){
 }
 
 async function initialize(db){
-await db.prepare(`
-CREATE TABLE IF NOT EXISTS players (
-   id TEXT PRIMARY KEY,
-   name TEXT NOT NULL,
-   money INTEGER NOT NULL DEFAULT 5000,
-   location TEXT NOT NULL DEFAULT 'center',
-   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-  )
- \`).run();
+ await db.prepare(`
+ CREATE TABLE IF NOT EXISTS players (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  money INTEGER NOT NULL DEFAULT 5000,
+  location TEXT NOT NULL DEFAULT 'center',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+ )
+ `).run();
 
- await db.prepare(\`
-  CREATE TABLE IF NOT EXISTS sessions (
-   token TEXT PRIMARY KEY,
-   player_id TEXT NOT NULL,
-   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-  )
- \`).run();
+ await db.prepare(`
+ CREATE TABLE IF NOT EXISTS sessions (
+  token TEXT PRIMARY KEY,
+  player_id TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+ )
+ `).run();
 
- await db.prepare(\`
-  CREATE TABLE IF NOT EXISTS accounts (
-   username TEXT PRIMARY KEY COLLATE NOCASE,
-   player_id TEXT NOT NULL UNIQUE,
-   password_salt TEXT NOT NULL,
-   password_hash TEXT NOT NULL,
-   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-  )
- \`).run();
+ await db.prepare(`
+ CREATE TABLE IF NOT EXISTS accounts (
+  username TEXT PRIMARY KEY COLLATE NOCASE,
+  player_id TEXT NOT NULL UNIQUE,
+  password_salt TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+ )
+ `).run();
 }
 
 async function getPlayer(request,db){
- const token=request.headers.get("Authorization")?.replace(/^Bearer\\s+/i,"");
+ const token=request.headers.get("Authorization")?.replace(/^Bearer\s+/i,"");
  if(!token)return null;
  const session=await db.prepare(
   "SELECT player_id FROM sessions WHERE token=?"
@@ -827,7 +911,8 @@ async function handle(request,env){
  const path=url.pathname;
 
  if(path==="/"&&request.method==="GET"){
-  return new Response(PAGE,{
+  const page=PAGE.replace("__ION_TOKEN__",JSON.stringify(env.CESIUM_TOKEN||""));
+  return new Response(page,{
    headers:{"Content-Type":"text/html; charset=utf-8"}
   });
  }
@@ -848,7 +933,7 @@ async function handle(request,env){
    const name=String(body.name||"").trim();
    const password=String(body.password||"");
 
-   if(!/^[\\p{L}\\p{N} _-]{3,20}$/u.test(name)){
+   if(!/^[\p{L}\p{N} _-]{3,20}$/u.test(name)){
     return json({error:"שם המשתמש חייב להכיל 3 עד 20 אותיות, מספרים או רווחים"},400);
    }
    if(password.length<4||password.length>20){
@@ -861,7 +946,7 @@ async function handle(request,env){
    if(existing)return json({error:"שם המשתמש כבר תפוס"},409);
 
    const id=crypto.randomUUID();
-   const token=randomToken();
+   const sessionToken=randomToken();
    const salt=crypto.getRandomValues(new Uint8Array(16));
    const hash=await passwordHash(password,salt);
 
@@ -874,10 +959,10 @@ async function handle(request,env){
     ).bind(name,id,base64(salt),hash),
     env.DB.prepare(
      "INSERT INTO sessions(token,player_id) VALUES(?,?)"
-    ).bind(token,id)
+    ).bind(sessionToken,id)
    ]);
 
-   return json({message:"החשבון נוצר בהצלחה",token});
+   return json({message:"החשבון נוצר בהצלחה",token:sessionToken});
   }catch(e){
    return json({error:"שגיאה בהרשמה",details:e.message},500);
   }
@@ -897,21 +982,21 @@ async function handle(request,env){
     return json({error:"שם משתמש או סיסמה שגויים"},401);
    }
 
-   const token=randomToken();
+   const sessionToken=randomToken();
    await env.DB.prepare(
     "INSERT INTO sessions(token,player_id) VALUES(?,?)"
-   ).bind(token,account.player_id).run();
+   ).bind(sessionToken,account.player_id).run();
 
-   return json({message:"התחברת בהצלחה",token});
+   return json({message:"התחברת בהצלחה",token:sessionToken});
   }catch(e){
    return json({error:"שגיאה בהתחברות",details:e.message},500);
   }
  }
 
  if(path==="/api/logout"&&request.method==="POST"){
-  const token=request.headers.get("Authorization")?.replace(/^Bearer\\s+/i,"");
-  if(token){
-   await env.DB.prepare("DELETE FROM sessions WHERE token=?").bind(token).run();
+  const sessionToken=request.headers.get("Authorization")?.replace(/^Bearer\s+/i,"");
+  if(sessionToken){
+   await env.DB.prepare("DELETE FROM sessions WHERE token=?").bind(sessionToken).run();
   }
   return json({message:"התנתקת"});
  }
