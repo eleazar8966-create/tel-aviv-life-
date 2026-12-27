@@ -323,5 +323,37 @@ function loop(t){
 requestAnimationFrame(loop);
 if(token)api("/api/me").then(d=>enter(d.player)).catch(()=>{});
 </script>
+<script>
+(function(){
+// כיכר דיזנגוף
+part(tube,0xd9cdb4,9,.04,9,-40,.05,-40);part(tube,0xf2efe6,1.5,.7,1.5,-40,.35,-40);part(tube,0x4fb8e0,1.2,.1,1.2,-40,.72,-40);part(tube,0xf2efe6,.2,2,.2,-40,1.4,-40);part(ball,0x9fdcf5,.5,.5,.5,-40,2.6,-40);
+solid.push([-40,-40,1.5,1.5]);sign("כיכר דיזנגוף",-30,4,-30,-Math.PI/4);spots.push(["כיכר דיזנגוף",-40,-33]);
+const tree=(x,z)=>{part(tube,0x6b5136,.2,3,.2,x,1.5,z);part(ball,0x3f7d3a,1.4,1.2,1.4,x,3.8,z)};
+// שדרות רוטשילד
+for(let t=-144;t<=144;t+=8){if(lines.some(l=>Math.abs(t-l)<10))continue;box(8,.1,2,0x5d9b48,t,.06,40);tree(t,40)}
+// סמטאות
+[[-80,-80,"סמטת התאנה"],[0,80,"סמטת הרימון"],[-80,80,"סמטת הזית"]].forEach(([bx,bz,n])=>{box(7,.06,52,0x8d8577,bx,.03,bz);for(let k=-20;k<=20;k+=10){part(tube,0x333333,.08,3,.08,bx+3,1.5,bz+k);part(ball,0xffe08a,.25,.25,.25,bx+3,3.1,bz+k)}sign(n,bx,4.5,bz+27)});
+// גנים וחניון ליד החוף
+[[-80,"גן העצמאות"],[80,"גן צ'ארלס קלור"]].forEach(([gz,n])=>{box(17,.1,44,0x5d9b48,-137,.02,gz);for(let k=-18;k<=18;k+=9){tree(-143,gz+k);tree(-131,gz+k);box(.6,.45,1.8,0x8a5a2b,-137,.45,gz+k)}sign(n,-129,4,gz,Math.PI/2);spots.push([n,-137,gz])});
+box(17,.06,30,0x55585c,-137,.03,0);for(let k=-12;k<=12;k+=4)box(7,.02,.15,0xffffff,-137,.08,k);sign("חניון החוף",-129,3,0,Math.PI/2);
+// תחנות אוטובוס
+const shelter=(x,z,turn)=>{const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=turn;S.add(g);box(1.6,.15,4,0x1f9d55,0,2.7,0,g);box(.1,1.8,3.6,0x9ecbe0,.7,1.5,0,g);for(const k of[-1.8,1.8])box(.12,2.7,.12,0x555555,.7,1.35,k,g);box(.5,.12,2.6,0x8a5a2b,.3,.6,0,g);sign("תחנת אוטובוס",x,3.5,z,turn?0:Math.PI/2)};
+for(const s of STOPS){shelter(-30.5,s,0);shelter(129.5,s,0);shelter(s,-30.5,-Math.PI/2)}
+// רכבת ישראל
+const RAIL=["סבידור מרכז","השלום","ההגנה"];
+box(5,.05,300,0x6f6a63,140,.02,0);for(const d of[-.8,.8])box(.15,.12,300,0xb8bcc0,140+d,.1,0);
+route("train",0x1f5fa8,0,140,1,18,-40);route("train",0x1f5fa8,0,140,1,18,110);
+STOPS.forEach((s,i)=>{box(5,.4,28,0xb0b6bd,135.5,.2,s);box(4,.2,16,0xc62828,134.5,3.6,s);for(const d of[-7,7])box(.2,3.4,.2,0x555555,133,1.8,s+d);sign("רכבת ישראל - "+RAIL[i],134,4.6,s,Math.PI/2);spots.push(["תחנת "+RAIL[i],134,s])});
+const wait=(s,line)=>Math.min(...rides.filter(r=>r.kind==="train"&&r.line===line).map(r=>{if(r.t===s&&r.wait>0)return 0;const gap=o=>((o-r.t)*r.d+300)%300,d=gap(s);return(r.wait||0)+d/r.v+8*STOPS.filter(o=>gap(o)>0&&gap(o)<d).length}));
+eta=s=>wait(s,40); // לוח הרכבת הקלה לא יכלול את רכבת ישראל
+const oldUse=use;use=function(){const rail=mode==="ride"&&ride.line===140;oldUse();if(rail&&mode==="walk")x=136};$("use").onclick=use; // יורדים לצד הרציף
+const board=document.createElement("div");board.style.cssText="position:fixed;display:none;top:135px;left:8px;background:#000d;color:#ffd23f;border-radius:8px;padding:8px 10px;font-size:13px;white-space:pre-line;pointer-events:none";document.body.appendChild(board);
+(function tick(){requestAnimationFrame(tick);
+ const i=Math.abs(x-134)<8&&mode==="walk"&&!inside?STOPS.findIndex(s=>Math.abs(z-s)<16):-1;
+ board.style.display=i<0?"none":"block";
+ if(i>=0){const e=wait(STOPS[i],140);board.textContent="רכבת ישראל\n"+RAIL[i]+": "+(e<1?"הרכבת בתחנה":"בעוד "+Math.ceil(e)+" שניות")}
+})();
+})();
+</script>
 </body>
 </html>
