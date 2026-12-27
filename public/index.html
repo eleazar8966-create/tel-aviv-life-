@@ -338,6 +338,7 @@ function loop(t){
   const close=mode==="walk"&&Math.hypot(x-p.g.position.x,z-p.g.position.z)<2.6;
   p.near=close?p.near+dt:0;
   if(p.near>3){angry=p;p.g.rotation.y=Math.atan2(x-p.g.position.x,z-p.g.position.z);walk(p.g,0,0);p.g.userData.limbs[3].rotation.x=-1.6+Math.sin(t*.012)*.4;continue}
+  if(real)continue;
   p.t+=p.d*p.v*dt;if(Math.abs(p.t)>145)p.d*=-1;
   p.g.position.set(p.axis?p.t:p.line,0,p.axis?p.line:p.t);p.g.rotation.y=p.axis?p.d*Math.PI/2:(p.d>0?0:Math.PI);walk(p.g,t*.005*p.v,.5);
  }
@@ -760,20 +761,44 @@ function node(i){
 }
 let nearby=null;talk.onclick=()=>{if(!nearby)return;who=nearby;who.name=who.name||NAMES[people.indexOf(who)%NAMES.length];node(0)};
 // הולכי רגל על המדרכות של הרחובות האמיתיים
+const segD=(px,pz,a,b)=>{const u=b[0]-a[0],v=b[1]-a[1],t=Math.max(0,Math.min(1,((px-a[0])*u+(pz-a[1])*v)/(u*u+v*v||1)));return Math.hypot(px-a[0]-u*t,pz-a[1]-v*t)};
+let walksAt=null,walks=[],walksN=0;
+function buildWalks(){ // מדרכה = רצף נקודות כל 2 מטר משני צדי הרחוב
+ walksAt=[x,z];walksN=streets.length;walks=[];
+ const near=streets.filter(q=>q.some(p=>Math.hypot(p[0]-x,p[1]-z)<130)),segs=[];
+ for(const q of near)for(let i=1;i<q.length;i++)segs.push([q[i-1],q[i]]);
+ const free=(px,pz)=>Math.hypot(px-x,pz-z)<100&&!segs.some(([a,b])=>segD(px,pz,a,b)<4.1)&&!realHit(px,pz,.3);
+ for(const q of near)for(const side of[-4.6,4.6]){let run=[];
+  const end=()=>{if(run.length>5)walks.push(run);run=[]};
+  for(let i=1;i<q.length;i++){const a=q[i-1],b=q[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.1)continue;const fx=(b[0]-a[0])/l,fz=(b[1]-a[1])/l;
+   for(let d=0;d<l;d+=2){const px=a[0]+fx*d-fz*side,pz=a[1]+fz*d+fx*side,last=run[run.length-1];
+    if(!free(px,pz)){end();continue}
+    if(last){const g=Math.hypot(px-last[0],pz-last[1]);if(g<1)continue;if(g>4.5)end()}
+    run.push([px,pz])}}
+  end()}
+}
 function place(p){
- const close=[];for(const q of streets)for(let i=0;i<q.length-1;i++){const t=Math.random(),px=q[i][0]+(q[i+1][0]-q[i][0])*t,pz=q[i][1]+(q[i+1][1]-q[i][1])*t,d=Math.hypot(px-x,pz-z);if(d>6&&d<70)close.push([q,i,t])}
- if(!close.length)return false;const[q,i,t]=pick(close);p.r={q,i,t,dir:pick([1,-1]),side:pick([-4.6,4.6])};return true;
+ const spots=[];for(const run of walks)for(let i=0;i<run.length-1;i+=3){const d=Math.hypot(run[i][0]-x,run[i][1]-z);if(d>6&&d<75)spots.push([run,i])}
+ if(!spots.length)return false;const[run,i]=pick(spots);p.r={run,i,t:Math.random(),dir:pick([1,-1])};return true;
 }
 const prev=extra;extra=(dt,t)=>{prev(dt,t);
  nearby=null;let follow=null;
+ if(real&&!inside&&(!walksAt||Math.hypot(x-walksAt[0],z-walksAt[1])>30||streets.length!==walksN))buildWalks();
  people.forEach((p,n)=>{
   if(!p.g.visible)return;
   if(real){if(n>=24){p.g.visible=false;return}
-   if((!p.r||Math.hypot(p.g.position.x-x,p.g.position.z-z)>110)&&!place(p)){p.g.visible=false;return}
-   const r=p.r,a=r.q[r.i],b=r.q[r.i+1],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;
-   if(p.near<=3&&p!==who&&Math.hypot(p.g.position.x-x,p.g.position.z-z)>(mode==="car"?3:.9)){r.t+=r.dir*p.v*dt/l;if(r.t>1){if(r.i<r.q.length-2){r.i++;r.t=0}else{r.t=1;r.dir=-1}}else if(r.t<0){if(r.i>0){r.i--;r.t=1}else{r.t=0;r.dir=1}}
-    p.g.rotation.y=Math.atan2(dx*r.dir,dz*r.dir);walk(p.g,t*.0048*p.v,.6)}else walk(p.g,0,0)
-   p.g.position.set(a[0]+dx*r.t-dz/l*r.side,0,a[1]+dz*r.t+dx/l*r.side);
+   let r=p.r;
+   if(!r||Math.hypot(r.run[r.i][0]-x,r.run[r.i][1]-z)>110){if(!place(p)){p.g.visible=false;return}r=p.r}
+   const a=r.run[r.i],b=r.run[r.i+1],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,px=a[0]+dx*r.t,pz=a[1]+dz*r.t,d=Math.hypot(px-x,pz-z);
+   // עוצרים רק כשאתה ממש לפניהם, ואז ממשיכים או מסתובבים
+   const blocked=d<(mode==="car"?3:1)&&(x-px)*dx*r.dir+(z-pz)*dz*r.dir>0;
+   p.wait=blocked?(p.wait||0)+dt:0;if(p.wait>2.5){r.dir=-r.dir;p.wait=0}
+   if(!blocked&&p!==who&&p.near<=3){r.t+=r.dir*p.v*dt/l;
+    if(r.t>1){if(r.i<r.run.length-2){r.i++;r.t=0}else{r.t=1;r.dir=-1}}else if(r.t<0){if(r.i>0){r.i--;r.t=1}else{r.t=0;r.dir=1}}
+    const want=Math.atan2(dx*r.dir,dz*r.dir),cur=p.face??want;p.face=cur+Math.atan2(Math.sin(want-cur),Math.cos(want-cur))*Math.min(1,dt*8);
+    walk(p.g,t*.0048*p.v,.6)}else walk(p.g,0,0);
+   if(p===who||p.near>3)p.face=Math.atan2(x-px,z-pz);
+   p.g.rotation.y=p.face||0;const c=r.run[r.i],e=r.run[r.i+1];p.g.position.set(c[0]+(e[0]-c[0])*r.t,0,c[1]+(e[1]-c[1])*r.t);
   }
   if(mode==="walk"&&Math.hypot(x-p.g.position.x,z-p.g.position.z)<2.8){nearby=p;if(p.near>3)follow=p}
  });
