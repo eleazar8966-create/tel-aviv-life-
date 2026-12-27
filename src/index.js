@@ -39,8 +39,12 @@ button.secondary{background:#475569}
 #stick{position:absolute;width:48px;height:48px;left:39px;top:39px;border-radius:50%;background:#fff;border:3px solid #2563eb}
 #ride{position:fixed;bottom:35px;left:175px;width:115px;height:55px;border-radius:14px}
 #target{position:fixed;top:65px;left:12px;background:#102c40dd;color:white;padding:9px 12px;border-radius:10px}
-#toast{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);background:#102c40ee;color:white;padding:12px 18px;border-radius:12px;display:none}
-@media(max-width:600px){#help{display:none}#top{top:7px;right:7px;left:7px}.pill{font-size:12px;padding:8px}}
+#toast{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);background:#102c40ee;color:white;padding:12px 18px;border-radius:12px;display:none;z-index:20}
+@media(max-width:600px){
+ #help{display:none}
+ #top{top:7px;right:7px;left:7px}
+ .pill{font-size:12px;padding:8px}
+}
 </style>
 </head>
 <body>
@@ -52,13 +56,13 @@ button.secondary{background:#475569}
   <p style="text-align:center">העיר שלך. החיים שלך.</p>
   <div id="register">
    <input id="regName" maxlength="20" placeholder="שם משתמש">
-   <input id="regPass" type="password" placeholder="סיסמה (10 תווים לפחות)">
-   <input id="regPass2" type="password" placeholder="אימות סיסמה">
+   <input id="regPass" type="password" maxlength="20" placeholder="סיסמה (4 עד 20 תווים)">
+   <input id="regPass2" type="password" maxlength="20" placeholder="אימות סיסמה">
    <button id="registerBtn">יצירת חשבון וכניסה לעיר</button>
    <button class="secondary" id="showLogin">כבר יש לי חשבון</button>
   </div>
   <div id="login" class="hidden">
-   <input id="loginName" placeholder="שם משתמש">
+   <input id="loginName" maxlength="20" placeholder="שם משתמש">
    <input id="loginPass" type="password" placeholder="סיסמה">
    <button id="loginBtn">כניסה לעיר</button>
    <button class="secondary" id="showRegister">חזרה להרשמה</button>
@@ -104,24 +108,29 @@ let scene,camera,renderer,character,scooter;
 let angle=0;
 let moveX=0,moveZ=0;
 let lastTime=0;
-let buildings=[];
 let destination=null;
 
 const $=id=>document.getElementById(id);
+
 function message(t){$("message").textContent=t}
+
 function toast(t){
  $("toast").textContent=t;
  $("toast").style.display="block";
  clearTimeout(toast.timer);
  toast.timer=setTimeout(()=>$("toast").style.display="none",2400);
 }
+
 async function api(path,method="GET",data=null){
  const options={method,headers:{"Content-Type":"application/json"}};
  if(token)options.headers.Authorization="Bearer "+token;
  if(data)options.body=JSON.stringify(data);
  const response=await fetch("/api/"+path,options);
- const result=await response.json();
- if(!response.ok)throw Error(result.details?result.error+" – "+result.details:result.error||"שגיאה");
+ let result;
+ try{result=await response.json()}
+ catch(e){throw Error("השרת החזיר תשובה לא תקינה")}
+ if(!response.ok)
+  throw Error(result.details?result.error+" – "+result.details:result.error||"שגיאה");
  return result;
 }
 
@@ -130,20 +139,33 @@ function showLogin(){
  $("login").classList.remove("hidden");
  message("");
 }
+
 function showRegister(){
  $("login").classList.add("hidden");
  $("register").classList.remove("hidden");
  message("");
 }
+
 $("showLogin").onclick=showLogin;
 $("showRegister").onclick=showRegister;
 
 async function register(){
  const name=$("regName").value.trim();
  const password=$("regPass").value;
- if(!/^[\\p{L}\\p{N}_-]{3,20}$/u.test(name)){message("שם המשתמש חייב להכיל 3 עד 20 תווים");return}
- if(password.length<10||password.length>128){message("הסיסמה חייבת להכיל 10 עד 128 תווים");return}
- if(password!==$("regPass2").value){message("הסיסמאות אינן זהות");return}
+
+ if(!/^[\\p{L}\\p{N} _-]{3,20}$/u.test(name)){
+  message("שם המשתמש חייב להכיל 3 עד 20 תווים");
+  return;
+ }
+ if(password.length<4||password.length>20){
+  message("הסיסמה חייבת להכיל 4 עד 20 תווים");
+  return;
+ }
+ if(password!==$("regPass2").value){
+  message("הסיסמאות אינן זהות");
+  return;
+ }
+
  try{
   const r=await api("register","POST",{name,password});
   token=r.token;
@@ -151,6 +173,7 @@ async function register(){
   await enterGame();
  }catch(e){message(e.message)}
 }
+
 async function login(){
  try{
   const r=await api("login","POST",{
@@ -162,6 +185,7 @@ async function login(){
   await enterGame();
  }catch(e){message(e.message)}
 }
+
 $("registerBtn").onclick=register;
 $("loginBtn").onclick=login;
 
@@ -173,7 +197,9 @@ async function enterGame(){
   $("playerName").textContent=player.name;
   $("money").textContent=money;
   $("auth").classList.add("hidden");
-  ["top","joystick","ride","help","target"].forEach(id=>$(id).classList.remove("hidden"));
+  ["top","joystick","ride","help","target"].forEach(id=>
+   $(id).classList.remove("hidden")
+  );
   startWorld();
  }catch(e){
   token="";
@@ -182,14 +208,15 @@ async function enterGame(){
   message("לא הצלחנו לטעון את החשבון. נסה להתחבר מחדש.");
  }
 }
+
 async function logout(){
  try{await api("logout","POST",{})}catch(e){}
  token="";
  localStorage.removeItem("telaviv_token");
  location.reload();
 }
-$("logoutBtn").onclick=logout;
 
+$("logoutBtn").onclick=logout;
 $("menuButton").onclick=()=>$("side").classList.add("open");
 $("close").onclick=()=>$("side").classList.remove("open");
 
@@ -203,22 +230,27 @@ async function action(type){
   toast(r.message);
  }catch(e){toast(e.message)}
 }
+
 $("workBtn").onclick=()=>action("work");
 $("shopBtn").onclick=()=>action("buy_food");
+
 $("homeBtn").onclick=()=>{
  $("side").classList.remove("open");
  goTo(0,0,"הבית שלי");
 };
+
 $("mapBtn").onclick=()=>{
  $("side").classList.remove("open");
  goTo(0,0,"מרכז העיר");
 };
+
 $("rideBtn").onclick=toggleRide;
 $("ride").onclick=toggleRide;
 
 function material(color){
  return new THREE.MeshStandardMaterial({color,roughness:.85});
 }
+
 function box(w,h,d,color,x,y,z){
  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(color));
  mesh.position.set(x,y,z);
@@ -227,13 +259,18 @@ function box(w,h,d,color,x,y,z){
  scene.add(mesh);
  return mesh;
 }
+
 function cylinder(radius,height,color,x,y,z){
- const mesh=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,height,12),material(color));
+ const mesh=new THREE.Mesh(
+  new THREE.CylinderGeometry(radius,radius,height,12),
+  material(color)
+ );
  mesh.position.set(x,y,z);
  mesh.castShadow=true;
  scene.add(mesh);
  return mesh;
 }
+
 function makeTree(x,z){
  cylinder(.18,2.1,0x765036,x,1,z);
  const leaves=new THREE.Mesh(
@@ -244,25 +281,29 @@ function makeTree(x,z){
  leaves.castShadow=true;
  scene.add(leaves);
 }
+
 function makeBuilding(x,z,w,d,h,color,name){
- const building=box(w,h,d,color,x,h/2,z);
- buildings.push({mesh:building,x,z,name});
+ box(w,h,d,color,x,h/2,z);
  box(w+.12,.2,d+.12,0xe4d8bd,x,h+.1,z);
- for(let y=1.3;y<h-0.5;y+=1.5){
+
+ for(let y=1.3;y<h-.5;y+=1.5){
   for(let xx=-w/2+.7;xx<w/2-.3;xx+=1.5){
    box(.65,.65,.08,0x8dc6d8,x+xx,y,z-d/2-.05);
   }
  }
+
  if(name){
-  const sign=box(w*.7,.55,.12,0xf5e7bd,x,h*.55,z-d/2-.12);
-  sign.userData.label=name;
+  box(w*.7,.55,.12,0xf5e7bd,x,h*.55,z-d/2-.12);
  }
 }
+
 function makeCity(){
  scene.background=new THREE.Color(0x91c3dc);
  scene.fog=new THREE.Fog(0x91c3dc,45,125);
+
  const hemi=new THREE.HemisphereLight(0xffffff,0x637a59,2.1);
  scene.add(hemi);
+
  const sun=new THREE.DirectionalLight(0xffffff,2.2);
  sun.position.set(-25,45,25);
  sun.castShadow=true;
@@ -286,21 +327,29 @@ function makeCity(){
   box(2,.12,180,0xc8c5b9,p+5,.06,0);
   box(180,.12,2,0xc8c5b9,0,.06,p-5);
   box(180,.12,2,0xc8c5b9,0,.06,p+5);
+
   for(let t=-80;t<80;t+=12){
    box(.18,.04,4,0xf2e9c9,p,.11,t);
    box(4,.04,.18,0xf2e9c9,t,.11,p);
   }
  }
 
- // בניינים לאורך הרחובות
- const colors=[0xd8c5a6,0xe8e0d0,0xc6d3d7,0xd7bda2,0xe5d5bb,0xbfc9c4];
+ // בניינים
+ const colors=[
+  0xd8c5a6,0xe8e0d0,0xc6d3d7,
+  0xd7bda2,0xe5d5bb,0xbfc9c4
+ ];
  let index=0;
+
  for(let x=-72;x<=72;x+=18){
   for(let z=-72;z<=72;z+=18){
    if(Math.abs(x)<12&&Math.abs(z)<12)continue;
    const h=7+(index%4)*3;
-   makeBuilding(x+6,z+6,7,7,h,colors[index%colors.length],
-    index%5===0?"חנות":index%5===1?"מגורים":"");
+   makeBuilding(
+    x+6,z+6,7,7,h,
+    colors[index%colors.length],
+    index%5===0?"חנות":index%5===1?"מגורים":""
+   );
    if(index%2===0)makeTree(x-3,z+2);
    index++;
   }
@@ -310,6 +359,7 @@ function makeCity(){
  box(15,.15,15,0xd8c9a9,0,.1,0);
  cylinder(3,.35,0x4b9fc0,0,.3,0);
  cylinder(.25,4,0xdddddd,0,2.3,0);
+
  const water=new THREE.Mesh(
   new THREE.CylinderGeometry(2.5,2.5,.1,24),
   material(0x4ca9ce)
@@ -317,7 +367,6 @@ function makeCity(){
  water.position.set(0,.55,0);
  scene.add(water);
 
- // שלטים וחנויות
  makeBuilding(12,0,7,8,8,0xe7d6b7,"המכולת");
  makeBuilding(-12,0,7,8,8,0xd7c7ae,"בית קפה");
  makeBuilding(0,18,8,7,9,0xc9d8d1,"המרכז המסחרי");
@@ -325,7 +374,8 @@ function makeCity(){
 
 function makeCharacter(){
  const group=new THREE.Group();
- const body= new THREE.Mesh(
+
+ const body=new THREE.Mesh(
   new THREE.CapsuleGeometry(.42,.9,4,8),
   material(0x2456a6)
  );
@@ -341,28 +391,54 @@ function makeCharacter(){
  head.castShadow=true;
  group.add(head);
 
- const legs=box(.65,.65,.35,0x26384d,0,.42,0);
+ const legs=new THREE.Mesh(
+  new THREE.BoxGeometry(.65,.65,.35),
+  material(0x26384d)
+ );
+ legs.position.set(0,.42,0);
  group.add(legs);
+
  group.position.set(0,0,4);
  scene.add(group);
  return group;
 }
+
 function makeScooter(){
  const g=new THREE.Group();
  const wheelMat=material(0x202020);
+
  for(const z of [-.7,.7]){
-  const wheel=new THREE.Mesh(new THREE.TorusGeometry(.25,.08,8,16),wheelMat);
+  const wheel=new THREE.Mesh(
+   new THREE.TorusGeometry(.25,.08,8,16),
+   wheelMat
+  );
   wheel.rotation.y=Math.PI/2;
   wheel.position.set(0,.28,z);
   g.add(wheel);
  }
- const deck=box(.25,.12,1.4,0x222a32,0,.55,0);
+
+ const deck=new THREE.Mesh(
+  new THREE.BoxGeometry(.25,.12,1.4),
+  material(0x222a32)
+ );
+ deck.position.set(0,.55,0);
  g.add(deck);
- const stem=box(.09,1.15,.09,0x999999,0,1.1,-.55);
+
+ const stem=new THREE.Mesh(
+  new THREE.BoxGeometry(.09,1.15,.09),
+  material(0x999999)
+ );
+ stem.position.set(0,1.1,-.55);
  stem.rotation.x=-.12;
  g.add(stem);
- const handle=box(.85,.08,.08,0x222222,0,1.65,-.55);
+
+ const handle=new THREE.Mesh(
+  new THREE.BoxGeometry(.85,.08,.08),
+  material(0x222222)
+ );
+ handle.position.set(0,1.65,-.55);
  g.add(handle);
+
  g.visible=false;
  scene.add(g);
  return g;
@@ -371,8 +447,12 @@ function makeScooter(){
 function startWorld(){
  const root=$("game");
  root.innerHTML="";
+
  scene=new THREE.Scene();
- camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,250);
+ camera=new THREE.PerspectiveCamera(
+  65,innerWidth/innerHeight,.1,250
+ );
+
  renderer=new THREE.WebGLRenderer({antialias:true});
  renderer.setSize(innerWidth,innerHeight);
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
@@ -383,43 +463,52 @@ function startWorld(){
  makeCity();
  character=makeCharacter();
  scooter=makeScooter();
+
  camera.position.set(0,5,11);
  camera.lookAt(character.position);
  lastTime=performance.now();
+
  requestAnimationFrame(loop);
 }
+
 function toggleRide(){
  riding=!riding;
  scooter.visible=riding;
  toast(riding?"עלית על הקורקינט":"ירדת מהקורקינט");
 }
+
 function goTo(x,z,name){
  destination=new THREE.Vector3(x,0,z);
  $("targetName").textContent=name;
  $("side").classList.remove("open");
  toast("היעד נבחר. סע לכיוון היעד.");
 }
+
 $("target").onclick=()=>goTo(0,0,"מרכז העיר");
 
 function loop(now){
  requestAnimationFrame(loop);
  if(!renderer||!character)return;
+
  const dt=Math.min((now-lastTime)/1000,.05);
  lastTime=now;
 
  const forward=moveZ;
  const sideways=moveX;
  const speed=(riding?12:5)*dt;
+
  const direction=new THREE.Vector3(
   Math.sin(angle)*forward+Math.cos(angle)*sideways,
   0,
   Math.cos(angle)*forward-Math.sin(angle)*sideways
  );
+
  if(direction.length()>0){
   direction.normalize();
   character.position.addScaledVector(direction,speed);
   character.rotation.y=Math.atan2(direction.x,direction.z);
  }
+
  character.position.x=THREE.MathUtils.clamp(character.position.x,-84,84);
  character.position.z=THREE.MathUtils.clamp(character.position.z,-84,84);
 
@@ -428,16 +517,24 @@ function loop(now){
   scooter.position.y=.1;
   scooter.rotation.y=character.rotation.y;
  }
+
  const behind=new THREE.Vector3(
   -Math.sin(angle)*7,
   4.3,
   -Math.cos(angle)*7
  );
+
  const desired=character.position.clone().add(behind);
  camera.position.lerp(desired,.09);
- camera.lookAt(character.position.x,character.position.y+1.3,character.position.z);
+ camera.lookAt(
+  character.position.x,
+  character.position.y+1.3,
+  character.position.z
+ );
+
  renderer.render(scene,camera);
 }
+
 window.addEventListener("resize",()=>{
  if(!camera||!renderer)return;
  camera.aspect=innerWidth/innerHeight;
@@ -447,27 +544,38 @@ window.addEventListener("resize",()=>{
 
 // מקלדת
 const keys={};
+
 window.addEventListener("keydown",e=>{
  keys[e.key.toLowerCase()]=true;
- if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(e.key.toLowerCase()))e.preventDefault();
+ if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(e.key.toLowerCase()))
+  e.preventDefault();
 });
-window.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+
+window.addEventListener("keyup",e=>{
+ keys[e.key.toLowerCase()]=false;
+});
+
 function readKeys(){
  moveZ=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0);
  moveX=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
 }
+
 setInterval(readKeys,25);
 
 // סיבוב מצלמה בעכבר
 let dragging=false,lastX=0;
-rendererPointerSetup();
+
 function rendererPointerSetup(){
  const el=$("game");
+
  el.addEventListener("pointerdown",e=>{
   if(e.target.closest("button"))return;
-  dragging=true;lastX=e.clientX;
+  dragging=true;
+  lastX=e.clientX;
  });
+
  window.addEventListener("pointerup",()=>dragging=false);
+
  window.addEventListener("pointermove",e=>{
   if(!dragging)return;
   angle-=(e.clientX-lastX)*.006;
@@ -475,32 +583,49 @@ function rendererPointerSetup(){
  });
 }
 
-// חוגת תנועה למגע
-const joy=$("joystick"),stick=$("stick");
+rendererPointerSetup();
+
+// חוגת תנועה
+const joy=$("joystick");
+const stick=$("stick");
 let joyPointer=null;
+
 joy.addEventListener("pointerdown",e=>{
  joyPointer=e.pointerId;
  joy.setPointerCapture(joyPointer);
  updateJoy(e);
 });
-joy.addEventListener("pointermove",e=>{if(e.pointerId===joyPointer)updateJoy(e)});
+
+joy.addEventListener("pointermove",e=>{
+ if(e.pointerId===joyPointer)updateJoy(e);
+});
+
 function updateJoy(e){
  const r=joy.getBoundingClientRect();
  let x=e.clientX-(r.left+r.width/2);
  let y=e.clientY-(r.top+r.height/2);
- const len=Math.hypot(x,y),max=42;
- if(len>max){x=x/len*max;y=y/len*max}
+ const len=Math.hypot(x,y);
+ const max=42;
+
+ if(len>max){
+  x=x/len*max;
+  y=y/len*max;
+ }
+
  stick.style.left=(39+x)+"px";
  stick.style.top=(39+y)+"px";
  moveX=x/max;
  moveZ=-y/max;
 }
+
 function resetJoy(){
  joyPointer=null;
  stick.style.left="39px";
  stick.style.top="39px";
- moveX=0;moveZ=0;
+ moveX=0;
+ moveZ=0;
 }
+
 joy.addEventListener("pointerup",resetJoy);
 joy.addEventListener("pointercancel",resetJoy);
 
@@ -510,84 +635,128 @@ if(token)enterGame();
 </html>`;
 
 function json(data,status=200){
- return new Response(JSON.stringify(data),{status,headers:HEADERS});
+ return new Response(JSON.stringify(data),{
+  status,
+  headers:HEADERS
+ });
 }
+
 function randomToken(){
  const b=crypto.getRandomValues(new Uint8Array(32));
  return Array.from(b,x=>x.toString(16).padStart(2,"0")).join("");
 }
+
 function base64(bytes){
  return btoa(String.fromCharCode(...new Uint8Array(bytes)));
 }
+
 function fromBase64(s){
  return Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 }
+
 async function passwordHash(password,salt){
  const key=await crypto.subtle.importKey(
-  "raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]
+  "raw",
+  new TextEncoder().encode(password),
+  "PBKDF2",
+  false,
+  ["deriveBits"]
  );
+
  const bits=await crypto.subtle.deriveBits({
-  name:"PBKDF2",salt,iterations:100000,hash:"SHA-256"
+  name:"PBKDF2",
+  salt,
+  iterations:100000,
+  hash:"SHA-256"
  },key,256);
+
  return base64(bits);
 }
+
 async function verifyPassword(password,salt,expected){
  const actual=await passwordHash(password,fromBase64(salt));
  return actual===expected;
 }
 
+// יצירת טבלאות בנפרד – ללא db.exec מרובה פקודות
 async function initialize(db){
- await db.exec(`
- CREATE TABLE IF NOT EXISTS players(
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  money INTEGER NOT NULL DEFAULT 5000,
-  location TEXT NOT NULL DEFAULT 'center',
-  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
- );
- CREATE TABLE IF NOT EXISTS sessions(
-  token TEXT PRIMARY KEY,
-  player_id TEXT NOT NULL,
-  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
- );
- CREATE TABLE IF NOT EXISTS accounts(
-  username TEXT PRIMARY KEY COLLATE NOCASE,
-  player_id TEXT NOT NULL UNIQUE,
-  password_salt TEXT NOT NULL,
-  password_hash TEXT NOT NULL,
-  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
- );
- `);
+ await db.prepare(`
+  CREATE TABLE IF NOT EXISTS players (
+   id TEXT PRIMARY KEY,
+   name TEXT NOT NULL,
+   money INTEGER NOT NULL DEFAULT 5000,
+   location TEXT NOT NULL DEFAULT 'center',
+   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )
+ `).run();
+
+ await db.prepare(`
+  CREATE TABLE IF NOT EXISTS sessions (
+   token TEXT PRIMARY KEY,
+   player_id TEXT NOT NULL,
+   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )
+ `).run();
+
+ await db.prepare(`
+  CREATE TABLE IF NOT EXISTS accounts (
+   username TEXT PRIMARY KEY COLLATE NOCASE,
+   player_id TEXT NOT NULL UNIQUE,
+   password_salt TEXT NOT NULL,
+   password_hash TEXT NOT NULL,
+   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )
+ `).run();
 }
 
 async function getPlayer(request,db){
- const token=request.headers.get("Authorization")?.replace(/^Bearer\\s+/i,"");
+ const token=request.headers.get("Authorization")?.replace(/^Bearer\s+/i,"");
  if(!token)return null;
+
  const session=await db.prepare(
   "SELECT player_id FROM sessions WHERE token=?"
  ).bind(token).first();
+
  if(!session)return null;
+
  return await db.prepare(
   "SELECT id,name,money,location,created_at FROM players WHERE id=?"
  ).bind(session.player_id).first();
 }
 
 async function handle(request,env){
- if(request.method==="OPTIONS")return new Response(null,{status:204,headers:HEADERS});
- if(!env.DB)return json({error:"מסד הנתונים DB לא מחובר"},500);
+ if(request.method==="OPTIONS"){
+  return new Response(null,{status:204,headers:HEADERS});
+ }
+
+ if(!env.DB){
+  return json({error:"מסד הנתונים DB לא מחובר"},500);
+ }
 
  const url=new URL(request.url);
  const path=url.pathname;
 
  if(path==="/"&&request.method==="GET"){
-  return new Response(PAGE,{headers:{"Content-Type":"text/html; charset=utf-8"}});
+  return new Response(PAGE,{
+   headers:{"Content-Type":"text/html; charset=utf-8"}
+  });
  }
 
- try{await initialize(env.DB)}
- catch(e){return json({error:"שגיאה באתחול מסד הנתונים",details:e.message},500)}
+ try{
+  await initialize(env.DB);
+ }catch(e){
+  return json({
+   error:"שגיאה באתחול מסד הנתונים",
+   details:e.message
+  },500);
+ }
 
  if(path==="/api/health"&&request.method==="GET"){
-  return json({status:"פעיל",project:"TEL AVIV LIFE",database:"מחובר"});
+  return json({
+   status:"פעיל",
+   project:"TEL AVIV LIFE",
+   database:"מחובר"
+  });
  }
 
  if(path==="/api/register"&&request.method==="POST"){
@@ -595,15 +764,26 @@ async function handle(request,env){
    const body=await request.json();
    const name=String(body.name||"").trim();
    const password=String(body.password||"");
-   if(!/^[\\p{L}\\p{N}_-]{3,20}$/u.test(name))
-    return json({error:"שם המשתמש חייב להכיל 3 עד 20 אותיות, מספרים או _ -"},400);
-   if(password.length<10||password.length>128)
-    return json({error:"הסיסמה חייבת להכיל 10 עד 128 תווים"},400);
+
+   if(!/^[\p{L}\p{N} _-]{3,20}$/u.test(name)){
+    return json({
+     error:"שם המשתמש חייב להכיל 3 עד 20 אותיות, מספרים או רווחים"
+    },400);
+   }
+
+   if(password.length<4||password.length>20){
+    return json({
+     error:"הסיסמה חייבת להכיל 4 עד 20 תווים"
+    },400);
+   }
 
    const existing=await env.DB.prepare(
     "SELECT username FROM accounts WHERE username=? COLLATE NOCASE"
    ).bind(name).first();
-   if(existing)return json({error:"שם המשתמש כבר תפוס"},409);
+
+   if(existing){
+    return json({error:"שם המשתמש כבר תפוס"},409);
+   }
 
    const id=crypto.randomUUID();
    const token=randomToken();
@@ -611,12 +791,30 @@ async function handle(request,env){
    const hash=await passwordHash(password,salt);
 
    await env.DB.batch([
-    env.DB.prepare("INSERT INTO players(id,name,money,location) VALUES(?,?,5000,'center')").bind(id,name),
-    env.DB.prepare("INSERT INTO accounts(username,player_id,password_salt,password_hash) VALUES(?,?,?,?)").bind(name,id,base64(salt),hash),
-    env.DB.prepare("INSERT INTO sessions(token,player_id) VALUES(?,?)").bind(token,id)
+    env.DB.prepare(
+     "INSERT INTO players(id,name,money,location) VALUES(?,?,5000,'center')"
+    ).bind(id,name),
+
+    env.DB.prepare(
+     "INSERT INTO accounts(username,player_id,password_salt,password_hash) VALUES(?,?,?,?)"
+    ).bind(name,id,base64(salt),hash),
+
+    env.DB.prepare(
+     "INSERT INTO sessions(token,player_id) VALUES(?,?)"
+    ).bind(token,id)
    ]);
-   return json({message:"החשבון נוצר בהצלחה",token});
-  }catch(e){return json({error:"שגיאה בהרשמה",details:e.message},500)}
+
+   return json({
+    message:"החשבון נוצר בהצלחה",
+    token
+   });
+
+  }catch(e){
+   return json({
+    error:"שגיאה בהרשמה",
+    details:e.message
+   },500);
+  }
  }
 
  if(path==="/api/login"&&request.method==="POST"){
@@ -624,45 +822,101 @@ async function handle(request,env){
    const body=await request.json();
    const name=String(body.name||"").trim();
    const password=String(body.password||"");
+
    const account=await env.DB.prepare(
     "SELECT * FROM accounts WHERE username=? COLLATE NOCASE"
    ).bind(name).first();
-   if(!account)return json({error:"שם משתמש או סיסמה שגויים"},401);
-   if(!await verifyPassword(password,account.password_salt,account.password_hash))
+
+   if(!account){
     return json({error:"שם משתמש או סיסמה שגויים"},401);
+   }
+
+   if(!await verifyPassword(
+    password,
+    account.password_salt,
+    account.password_hash
+   )){
+    return json({error:"שם משתמש או סיסמה שגויים"},401);
+   }
+
    const token=randomToken();
-   await env.DB.prepare("INSERT INTO sessions(token,player_id) VALUES(?,?)")
-    .bind(token,account.player_id).run();
-   return json({message:"התחברת בהצלחה",token});
-  }catch(e){return json({error:"שגיאה בהתחברות",details:e.message},500)}
+
+   await env.DB.prepare(
+    "INSERT INTO sessions(token,player_id) VALUES(?,?)"
+   ).bind(token,account.player_id).run();
+
+   return json({
+    message:"התחברת בהצלחה",
+    token
+   });
+
+  }catch(e){
+   return json({
+    error:"שגיאה בהתחברות",
+    details:e.message
+   },500);
+  }
  }
 
  if(path==="/api/logout"&&request.method==="POST"){
-  const token=request.headers.get("Authorization")?.replace(/^Bearer\\s+/i,"");
-  if(token)await env.DB.prepare("DELETE FROM sessions WHERE token=?").bind(token).run();
+  const token=request.headers.get("Authorization")?.replace(/^Bearer\s+/i,"");
+
+  if(token){
+   await env.DB.prepare(
+    "DELETE FROM sessions WHERE token=?"
+   ).bind(token).run();
+  }
+
   return json({message:"התנתקת"});
  }
 
  const player=await getPlayer(request,env.DB);
- if(!player)return json({error:"יש להתחבר תחילה"},401);
 
- if(path==="/api/me"&&request.method==="GET")return json({player});
+ if(!player){
+  return json({error:"יש להתחבר תחילה"},401);
+ }
+
+ if(path==="/api/me"&&request.method==="GET"){
+  return json({player});
+ }
 
  if(path==="/api/action"&&request.method==="POST"){
   const body=await request.json();
+
   if(body.type==="work"){
-   await env.DB.prepare("UPDATE players SET money=money+250 WHERE id=?").bind(player.id).run();
-   const updated=await env.DB.prepare("SELECT money FROM players WHERE id=?").bind(player.id).first();
-   return json({message:"עבדת וקיבלת 250 שקלים",money:updated.money});
+   await env.DB.prepare(
+    "UPDATE players SET money=money+250 WHERE id=?"
+   ).bind(player.id).run();
+
+   const updated=await env.DB.prepare(
+    "SELECT money FROM players WHERE id=?"
+   ).bind(player.id).first();
+
+   return json({
+    message:"עבדת וקיבלת 250 שקלים",
+    money:updated.money
+   });
   }
+
   if(body.type==="buy_food"){
    const result=await env.DB.prepare(
     "UPDATE players SET money=money-30 WHERE id=? AND money>=30"
    ).bind(player.id).run();
-   if(!result.meta.changes)return json({error:"אין מספיק כסף"},400);
-   const updated=await env.DB.prepare("SELECT money FROM players WHERE id=?").bind(player.id).first();
-   return json({message:"קנית אוכל ב-30 שקלים",money:updated.money});
+
+   if(!result.meta.changes){
+    return json({error:"אין מספיק כסף"},400);
+   }
+
+   const updated=await env.DB.prepare(
+    "SELECT money FROM players WHERE id=?"
+   ).bind(player.id).first();
+
+   return json({
+    message:"קנית אוכל ב-30 שקלים",
+    money:updated.money
+   });
   }
+
   return json({error:"פעולה לא מוכרת"},400);
  }
 
@@ -671,7 +925,13 @@ async function handle(request,env){
 
 export default {
  async fetch(request,env){
-  try{return await handle(request,env)}
-  catch(error){return json({error:"אירעה שגיאה בשרת",details:error.message},500)}
+  try{
+   return await handle(request,env);
+  }catch(error){
+   return json({
+    error:"אירעה שגיאה בשרת",
+    details:error.message
+   },500);
+  }
  }
 };
