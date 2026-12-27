@@ -141,6 +141,7 @@ let roads = [];
 let pedestrians = [];
 let traffic = [];
 let worldReady = false;
+let buildingTileset = null;
 let npcClock = 0;
 
 const CENTER = {lat:32.075,lon:34.775};
