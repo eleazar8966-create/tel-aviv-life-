@@ -776,8 +776,8 @@ async function verifyPassword(password,salt,expected){
 }
 
 async function initialize(db){
- await db.prepare(\`
-  CREATE TABLE IF NOT EXISTS players (
+await db.prepare(`
+CREATE TABLE IF NOT EXISTS players (
    id TEXT PRIMARY KEY,
    name TEXT NOT NULL,
    money INTEGER NOT NULL DEFAULT 5000,
