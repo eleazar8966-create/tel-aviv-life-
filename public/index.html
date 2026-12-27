@@ -38,7 +38,7 @@ button{border:0;border-radius:30px;background:#000b;color:#fff;font:bold 15px Ar
  <canvas id="map" width="360" height="360"></canvas>
  <div id="table" style="white-space:pre-line;color:#ffd23f;margin:8px 0"></div>
  <div>לחיצה על המפה מזמינה מונית לשם</div>
- <button id="job">משימת משלוח</button><button id="time">יום / לילה</button><button id="weather">מזג אוויר: בהיר</button><button id="close">סגירה</button>
+ <button id="job">משימת משלוח</button><button id="time">יום / לילה</button><button id="weather">מזג אוויר: בהיר</button><button id="realmap">מפה אמיתית: דיזנגוף</button><button id="close">סגירה</button>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -97,6 +97,17 @@ const walls=["#f4f0e4","#e9dcc0","#fbfaf6","#d9c7a8","#cfdcdc"].map(c=>{
 const solid=[];
 const mids=[-80,0,80],doors=[];let slot=0,inside=null;
 const KINDS={0:["בית ספר",0xf2b84b,"class"],2:["בית חולים",0xffffff,"beds"],5:["משטרה",0x2455a4,"desks"],7:["כיבוי אש",0xc62828,"trucks"],10:["קניון",0x7e57c2,"shelves"],12:["שוק",0x43a047,"stalls"],15:["מסעדה",0xef6c00,"tables"],18:["מאפייה",0xa1724e,"shelves"],21:["בנק",0x00695c,"desks"],24:["סופרמרקט",0xd81b60,"shelves"],26:["בית קפה",0x6d4c41,"tables"]};
+function shape(n,x,z){ // לכל בניין צורה, צבע וגובה משלו
+ const m=walls[n%5].clone();m.color.setHSL((n*.137)%1,.45,.72);walls.push(m);
+ const h=10+(n*7)%17,k=n%7,trim=mat(n%2?0xf7f4ea:0xc9a878),B=(w,hh,d,dx,y,dz,c)=>box(w,hh,d,c||m,x+dx,y,z+dz),T=(g,r,hh,y,c)=>part(g,c||m,r,hh,r,x,y,z);
+ B(21.8,4,21.8,0,2,0);B(22.4,.4,22.4,0,4.1,0,trim);
+ if(k===0){B(19,h,19,0,4+h/2,0);for(let y=7;y<h+4;y+=3+n%2){B(21,.7,21,0,y,0,trim)}}
+ else if(k===1||k===2){const g=k===1?tube:new THREE.CylinderGeometry(1,1,1,6);T(g,10.5,h,4+h/2);for(let y=8;y<h+4;y+=4)T(g,10.9,.4,y,trim);part(ball,trim,6,3,6,x,h+4,z)}
+ else if(k===3){for(let i=0;i<3;i++){const w=21-i*5;B(w,h/2.5,w,0,4+h/2.5*(i+.5),0);B(w+.5,.4,w+.5,0,4+h/2.5*(i+1),0,trim)}}
+ else if(k===4){for(const d of[-6,6]){B(8.5,h+d/2,18,d,4+(h+d/2)/2,0);B(9,.5,18.5,d,4+h+d/2,0,trim)}B(4,1,6,0,4+h*.6,0,trim)}
+ else if(k===5){B(20,h,8,0,4+h/2,-6);B(8,h*.65,12,-6,4+h*.325,4);part(tube,0xf0f0f0,1.3,2,1.3,x+5,h+5,z-6)}
+ else{B(18,h*.7,18,0,4+h*.35,0);const r=part(new THREE.ConeGeometry(1,1,4),n%2?0xb5452f:0x3d5a6c,13.5,5,13.5,x,4+h*.7+2.5,z);r.rotation.y=Math.PI/4}
+}
 for(const bx of mids)for(const bz of mids){
  if(bx===0&&bz===0){ // park
   box(58,.1,58,0x5d9b48,0,0,0);part(tube,0x6fc3e0,8,.4,8,0,.2,0)
@@ -104,17 +115,12 @@ for(const bx of mids)for(const bz of mids){
   [[tube,-14,70],[new THREE.CylinderGeometry(1,1,1,3),2,62],[unit,17,56]].forEach(([g,dx,h])=>{const s=g===unit?11:7;part(g,0x8fb4cc,s,h,s,80+dx,h/2,0);solid.push([80+dx,0,7,7])});
   sign("עזריאלי",80,5,22)
  }else for(const ox of[-15,15])for(const oz of[-15,15]){
-  const h=rnd(8,22),x=bx+ox,z=bz+oz;
-  box(22,h,22,pick(walls),x,h/2,z);box(23,.6,23,0xeeeae0,x,h,z);box(22.6,.3,22.6,pick([0x8c2f23,0x2c6e9b,0x2e5d3a]),x,3.2,z);
+  const h=12,x=bx+ox,z=bz+oz;
+  shape(slot,x,z);
   solid.push([x,z,11,11]);
   const fx=Math.sign(ox),fz=Math.sign(oz),n=slot++,E=[["פיצרייה",0xd84315,"tables"],["דירה",0x5c6bc0,"home"],["חנות בגדים",0x8e24aa,"shelves"],["משרד הייטק",0x0277bd,"desks"],["חנות ספרים",0x5d4037,"shelves"],["דירת גג",0x00897b,"home"],["משרד עורכי דין",0x37474f,"desks"],["פלאפל",0x558b2f,"tables"]],K=KINDS[n]||E[n%8],st=n%4;
-  if(st===1){const r=part(new THREE.ConeGeometry(1,1,4),0xb5452f,16,5,16,x,h+2.8,z);r.rotation.y=Math.PI/4}
-  if(st===2)for(let y=5;y<h-1;y+=3){box(22.4,1.2,22.4,0x2f5f7a,x,y,z)}
-  if(st===3){for(const i of[-11,-5.5,5.5,11])for(const j of[-11.2,11.2])box(.8,h,.5,0xc9a878,x+i,h/2,z+j);box(24,1,24,0xc9a878,x,h+.4,z)}
   if(K){box(12,1.1,.5,K[1],x,4.2,z+fz*12);sign(K[0],x,5.6,z+fz*12.3,fz>0?0:Math.PI);box(2.4,3,.3,0x20140c,x,1.5,z+fz*11.4);doors.push({name:K[0],color:K[1],type:K[2],main:!!KINDS[n],x,z:z+fz*13})}
-  for(let y=6;st===0&&y<h-2;y+=4){box(.9,.9,12,0xf7f4ea,x+fx*11.3,y,z);part(tube,0xf7f4ea,.9,.9,.9,x+fx*11,y,z+6);part(tube,0xf7f4ea,.9,.9,.9,x+fx*11,y,z-6);box(12,.9,.9,0xf7f4ea,x,y,z+fz*11.3)}
   for(const k of[-6,0,6]){box(.15,2.3,4.4,0x24495c,x+fx*11.05,1.4,z+k);box(4.4,2.3,.15,0x24495c,x+k,1.4,z+fz*11.05)}
-  part(tube,0xf0f0f0,1.3,2.2,1.3,x+4,h+1.4,z-4);box(5,.15,3,0x1f3552,x-3,h+.8,z+3).rotation.x=-.5;
  }
  for(let t=-24;t<=24;t+=16)for(const[x,z]of[[bx+t,bz-31],[bx-31,bz+t]]){part(tube,0x6b5136,.25,3,.25,x,1.5,z);for(const[dx,dy,dz,c]of[[0,0,0,0x3f7d3a],[1,.5,.6,0x4f9145],[-.9,.4,-.7,0x356b31]])part(ball,c,1.5,1.3,1.5,x+dx,3.8+dy,z+dz)}
 }
@@ -140,7 +146,9 @@ const drops=new THREE.BufferGeometry(),dp=new Float32Array(3600);for(let i=0;i<1
 drops.setAttribute("position",new THREE.BufferAttribute(dp,3));
 const rain=new THREE.Points(drops,new THREE.PointsMaterial({color:0xaac8ff,size:.12,transparent:true,opacity:.8}));rain.visible=false;rain.frustumCulled=false;S.add(rain);
 const WEATHER=["בהיר","מעונן","גשום"];let weather=0,clockW=0,clockD=0;
-const hit=(x,z,r)=>inside?Math.abs(x-inside.cx)>7.6-r||Math.abs(z)>7.6-r||inside.solid.some(b=>Math.abs(x-b[0])<b[2]+r&&Math.abs(z-b[1])<b[3]+r):Math.abs(x)>155||Math.abs(z)>150||solid.some(b=>Math.abs(x-b[0])<b[2]+r&&Math.abs(z-b[1])<b[3]+r);
+let extra=()=>{},blocks=()=>false,camA=0;
+let real=false,realHit=()=>false;
+const hit=(x,z,r)=>real?realHit(x,z,r):(!inside&&r>=.4&&blocks(x,z,r))||(inside?Math.abs(x-inside.cx)>7.6-r||Math.abs(z)>7.6-r||inside.solid.some(b=>Math.abs(x-b[0])<b[2]+r&&Math.abs(z-b[1])<b[3]+r):Math.abs(x)>155||Math.abs(z)>150||solid.some(b=>Math.abs(x-b[0])<b[2]+r&&Math.abs(z-b[1])<b[3]+r));
 
 function human(shirt){
  const g=new THREE.Group(),skin=pick([0xf1c9a5,0xd9a47e,0xb97f56]),pants=pick([0x2f4a6d,0x40444a,0x8a7a58,0x222831]),limbs=[];
@@ -222,7 +230,7 @@ joy.onpointermove=e=>{if(e.pointerId===jid)stick(e)};
 joy.onpointerup=joy.onpointercancel=()=>{jid=null;jx=jy=0;$("knob").style.transform=""};
 let drag=null;const el=R.domElement;
 el.onpointerdown=e=>drag={id:e.pointerId,x:e.clientX,y:e.clientY};
-el.onpointermove=e=>{if(drag&&e.pointerId===drag.id){look-=(e.clientX-drag.x)*.008;pitch=Math.max(-.6,Math.min(2.5,pitch-(e.clientY-drag.y)*.008));drag.x=e.clientX;drag.y=e.clientY}};
+el.onpointermove=e=>{if(drag&&e.pointerId===drag.id){look-=(e.clientX-drag.x)*.013;pitch=Math.max(-.6,Math.min(2.5,pitch-(e.clientY-drag.y)*.008));drag.x=e.clientX;drag.y=e.clientY}};
 el.onpointerup=el.onpointercancel=()=>drag=null;
 
 function use(){
@@ -302,7 +310,7 @@ function loop(t){
  if(!drag&&Math.abs(speed)>1)look*=1-dt*2;
  $("say").style.display=angry?"block":"none";
  if(angry)$("say").textContent=angry.age==="child"?"אבא! האיש הזה מסתכל עליי":angry.age==="old"?"צעיר, לא יפה לעמוד ככה":"מה אתה מסתכל? תזוז בבקשה";
- const a=head+look,back=mode==="walk"?5.5:mode==="car"?10:22;
+ const a=(camA+=Math.atan2(Math.sin(head+look-camA),Math.cos(head+look-camA))*Math.min(1,dt*18)),back=mode==="walk"?5.5:mode==="car"?10:22;
  let k=back;while(k>2&&hit(x-Math.sin(a)*k,z-Math.cos(a)*k,.2))k-=.5;
  C.position.set(x-Math.sin(a)*k,mode==="ride"?9:mode==="car"?4.5:3,z-Math.cos(a)*k);C.lookAt(x,(mode==="walk"?1.5:2)+pitch*6,z);
  if(goal&&Math.hypot(x-goal[1],z-goal[2])<5){goal=null;beam.visible=false;act("delivery")}
@@ -322,7 +330,7 @@ function loop(t){
  rain.visible=weather===2&&!inside;if(rain.visible){for(let i=1;i<3600;i+=3){dp[i]-=22*dt;if(dp[i]<0)dp[i]+=25}drops.attributes.position.needsUpdate=true;rain.position.set(x,0,z)}
  $("mini").style.display=inside?"none":"block";
  if(inside){C.position.set(Math.max(inside.cx-7,Math.min(inside.cx+7,x-Math.sin(head+look)*4)),4.2,Math.max(-7,Math.min(9,z-Math.cos(head+look)*4)));C.lookAt(x,1.2+pitch*2,z)}
- R.render(S,C);
+ extra(dt,t);R.render(S,C);
 }
 requestAnimationFrame(loop);
 if(token)api("/api/me").then(d=>enter(d.player)).catch(()=>{});
@@ -377,6 +385,127 @@ btn.onclick=()=>{menu.textContent=inside.name+" | בתיק: "+(bag.join(", ")||"
  add("סגירה",()=>menu.style.display="none");menu.style.display="block"};
 (function tick(){requestAnimationFrame(tick);
  btn.style.display=inside&&MENUS[inside.name]?"block":"none";if(!inside)menu.style.display="none"})();
+})();
+</script>
+<script>
+(function(){
+// השתקפות שמיים בחלונות, ברכבים ובמים
+const env=paint(512,256,g=>{const k=g.createLinearGradient(0,0,0,256);k.addColorStop(0,"#3f8fe0");k.addColorStop(.5,"#e8f4fc");k.addColorStop(.52,"#8d8a80");k.addColorStop(1,"#3a3a3a");g.fillStyle=k;g.fillRect(0,0,512,256);g.fillStyle="#5d6b75";for(let x=0;x<512;x+=24){const h=rnd(8,50);g.fillRect(x,130-h,18,h)}});
+env.mapping=THREE.EquirectangularReflectionMapping;
+const shiny=new Set();S.traverse(m=>{const a=m.material;if(a&&a.isMeshStandardMaterial&&(a.metalness>.4||walls.includes(a)))shiny.add(a)});
+for(const c of[0x24495c,0x2f5f7a,0x8fb4cc,0x6d93ab,0x4f7f95]){const a=mat(c);a.metalness=.6;a.roughness=.12;shiny.add(a)}
+shiny.forEach(a=>{a.envMap=env;a.envMapIntensity=walls.includes(a)?.35:1;a.needsUpdate=true});
+// ים עם גלים
+const geo=new THREE.PlaneGeometry(150,600,40,120);geo.rotateX(-Math.PI/2);
+const sea=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x1d6f9e,metalness:.55,roughness:.18,envMap:env}));sea.position.set(-247,.15,0);sea.receiveShadow=true;S.add(sea);
+// אורות בלילה
+const lamp=new THREE.PointLight(0xffd9a0,0,25),head1=new THREE.PointLight(0xfff4d0,0,22);S.add(lamp,head1);
+// התנגשויות: עמודים, גזעים, אנשים והרכב החונה
+const posts=S.children.filter(m=>m.geometry===tube&&m.scale.x<=.3&&m.scale.y>=2&&m.position.y<4);
+const near=(nx,nz,px,pz,d)=>{const n=Math.hypot(nx-px,nz-pz);return n<d&&n<Math.hypot(x-px,z-pz)};
+blocks=(nx,nz,r)=>posts.some(p=>near(nx,nz,p.position.x,p.position.z,r+p.scale.x))||people.some(p=>near(nx,nz,p.g.position.x,p.g.position.z,r+.3))||(mode==="walk"&&near(nx,nz,carX,carZ,r+1.6));
+// אנימציית כניסה ויציאה מהרכב
+let anim=null;const plain=use;
+use=function(){
+ if(anim)return;
+ const enter=mode==="walk"&&!inside&&Math.hypot(x-carX,z-carZ)<5&&!doors.some(d=>Math.hypot(x-d.x,z-d.z)<4),leave=mode==="car";
+ if(enter){speed=0;anim={t:0,from:[x,z],to:[carX,carZ],end:plain}}
+ else{plain();if(leave&&mode==="walk")anim={t:0,from:[carX,carZ],to:[x,z]}}
+};$("use").onclick=use;
+extra=(dt,t)=>{
+ if(anim){anim.t+=dt*1.6;const k=Math.min(1,anim.t),[a,b]=anim.from,[c,d]=anim.to;speed=0;
+  me.visible=true;me.position.set(a+(c-a)*k,0,b+(d-b)*k);me.rotation.y=Math.atan2(c-a,d-b);walk(me,k*12,.6);
+  me.scale.setScalar(1-.45*(anim.end?k:1-k));
+  if(k===1){const f=anim.end;anim=null;me.scale.setScalar(1);if(f)f()}}
+ me.rotation.order="YXZ";me.rotation.x=running&&Math.abs(speed)>6?.22:0;
+ if(running&&mode==="walk"&&Math.abs(speed)>6)walk(me,phase,1.1);
+ const p=geo.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,Math.sin(p.getX(i)*.18+t*.0015)*.35+Math.cos(p.getZ(i)*.12+t*.001)*.25);p.needsUpdate=true;geo.computeVertexNormals();
+ lamp.intensity=night?1.2:0;lamp.position.set(x,5,z);
+ head1.intensity=night&&mode==="car"?2:0;head1.position.set(x+Math.sin(head)*5,1.2,z+Math.cos(head)*5);
+};
+})();
+</script>
+<script>
+(function(){
+// פנים בתלת־ממד
+const heads=[];S.traverse(m=>{if(m.userData.head)heads.push(m.parent)});
+for(const g of heads){const skin=g.children.find(m=>m.userData.head).material,sk=skin.map?mat(0xdfae88):skin;
+ for(const d of[-.062,.062]){part(ball,0xffffff,.034,.022,.015,d,1.845,.19,g);part(ball,0x3b2414,.015,.015,.008,d,1.845,.205,g);box(.075,.014,.02,0x2a1a10,d,1.882,.195,g)}
+ part(ball,sk,.028,.05,.05,0,1.79,.2,g);part(ball,0xa8524c,.055,.013,.015,0,1.71,.182,g);
+ for(const d of[-.2,.2])part(ball,sk,.025,.05,.035,d,1.82,0,g)}
+// מפה אמיתית מנתוני OpenStreetMap
+const OX=2000,LAT=32.0778,LON=34.7741,polys=[];let loaded=false,back=null;
+const pos=p=>[OX+(p.lon-LON)*94400,-(p.lat-LAT)*111320];
+const inPoly=(px,pz,q)=>{let c=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const[a,b]=q[i],[d,e]=q[j];if(b>pz!==e>pz&&px<(d-a)*(pz-b)/(e-b)+a)c=!c}return c};
+realHit=(px,pz,r)=>Math.abs(px-OX)>330||Math.abs(pz)>330||polys.some(q=>Math.abs(px-q[0][0])<80&&[[0,0],[r,0],[-r,0],[0,r],[0,-r]].some(([a,b])=>inPoly(px+a,pz+b,q)));
+function build(data){
+ const sides=Array.from({length:10},(_,i)=>{const t=walls[i%5].map.clone();t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1/12,1/12);t.needsUpdate=true;const m=new THREE.MeshStandardMaterial({map:t,roughness:.85});m.color.setHSL((i*.13)%1,.35,.75);return m});
+ const road=[],named=new Set();
+ for(const e of data.elements){const g=e.geometry,t=e.tags||{};if(!g||g.length<2)continue;const q=g.map(pos);
+  if(t.building){const sh=new THREE.Shape(q.map(([a,b])=>new THREE.Vector2(a,-b)));
+   const geo=new THREE.ExtrudeGeometry(sh,{depth:(parseFloat(t["building:levels"])||3+e.id%4)*3.2,bevelEnabled:false});geo.rotateX(-Math.PI/2);
+   const m=new THREE.Mesh(geo,[mat(e.id%3?0xd8d2c4:0xb5654a),sides[e.id%10]]);m.receiveShadow=true;S.add(m);polys.push(q)}
+  else if(t.highway){const w=/footway|path|steps|pedestrian|cycleway/.test(t.highway)?1.4:3.8;
+   for(let i=1;i<q.length;i++){const[a,b]=q[i-1],[c,d]=q[i],l=Math.hypot(c-a,d-b)||1,u=-(d-b)/l*w,v=(c-a)/l*w,y=w>2?.05:.07;
+    road.push(a+u,y,b+v,c+u,y,d+v,a-u,y,b-v,a-u,y,b-v,c+u,y,d+v,c-u,y,d-v)}
+   const name=t["name:he"]||t.name;if(name&&!named.has(name)){named.add(name);const[a,b]=q[Math.floor(q.length/2)];sign(name,a,4,b)}}}
+ const rg=new THREE.BufferGeometry();rg.setAttribute("position",new THREE.Float32BufferAttribute(road,3));rg.computeVertexNormals();
+ S.add(new THREE.Mesh(rg,new THREE.MeshStandardMaterial({color:0x3a3c40,side:THREE.DoubleSide})));
+ box(700,.2,700,0xc4bba8,OX,-.2,0);loaded=true;
+}
+const btn=$("realmap"),credit=document.createElement("div");credit.textContent="נתוני מפה © תורמי OpenStreetMap";credit.style.display="none";$("info").appendChild(credit);
+function leave(){real=false;credit.style.display="none";btn.textContent="מפה אמיתית: דיזנגוף";if(back){[carX,carZ]=back.car}}
+btn.onclick=async()=>{
+ $("close").onclick();if(inside)return;
+ if(real){[x,z]=back.me;mode="walk";leave();return}
+ if(!loaded){note="טוען את המפה...";try{const a="(32.0748,34.7705,32.0808,34.7777)";
+  const res=await fetch("https://overpass-api.de/api/interpreter?data="+encodeURIComponent('[out:json][timeout:25];(way["building"]'+a+';way["highway"]'+a+';);out geom;'));
+  if(!res.ok)throw 0;build(await res.json())}catch(e){note="המפה לא נטענה. נסה שוב, או בדוק אם הסינון חוסם";setTimeout(()=>note="",5000);return}note=""}
+ back={me:[x,z],car:[carX,carZ]};real=true;mode="walk";x=OX;z=0;
+ for(let r=0;r<80&&realHit(x,z,1.5);r++){x=OX+rnd(-r,r);z=rnd(-r,r)}
+ carX=x+3;carZ=z;credit.style.display="block";btn.textContent="חזרה לעיר";
+};
+const prev=extra;extra=(dt,t)=>{prev(dt,t);if(real&&x<1500)leave();if(real)$("mini").style.display="none"};
+})();
+</script>
+<script>
+(function(){
+// אנשים מקוביות זעירות
+const vm=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85});
+const DIR=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+function voxels(shapes,u){
+ const cells=new Map();
+ for(const[cx,cy,cz,rx,ry,rz,c,cube,cond]of shapes){const col=new THREE.Color(c).convertSRGBToLinear();
+  for(let i=Math.floor((cx-rx)/u);i<=(cx+rx)/u;i++)for(let j=Math.floor((cy-ry)/u);j<=(cy+ry)/u;j++)for(let k=Math.floor((cz-rz)/u);k<=(cz+rz)/u;k++){
+   const px=(i+.5)*u,py=(j+.5)*u,pz=(k+.5)*u,a=(px-cx)/rx,b=(py-cy)/ry,d=(pz-cz)/rz;
+   if(cube?Math.max(Math.abs(a),Math.abs(b),Math.abs(d))>1:a*a+b*b+d*d>1)continue;if(cond&&!cond(px,py,pz))continue;cells.set(i+","+j+","+k,[i,j,k,col])}}
+ const pos=[],nor=[],clr=[];
+ for(const[i,j,k,col]of cells.values())for(const n of DIR){if(cells.has((i+n[0])+","+(j+n[1])+","+(k+n[2])))continue;
+  const a=n[0]?[0,1,0]:n[1]?[0,0,1]:[1,0,0],b=[n[1]*a[2]-n[2]*a[1],n[2]*a[0]-n[0]*a[2],n[0]*a[1]-n[1]*a[0]];
+  for(const[p,q]of[[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]){const c=[i,j,k];for(let m=0;m<3;m++)pos.push((c[m]+.5+(n[m]+p*a[m]+q*b[m])/2)*u);nor.push(...n);clr.push(col.r,col.g,col.b)}}
+ const g=new THREE.BufferGeometry();[["position",pos],["normal",nor],["color",clr]].forEach(([n,v])=>g.setAttribute(n,new THREE.Float32BufferAttribute(v,3)));return g;
+}
+const SKIN=[0xf1c9a5,0xdfae88,0xc28a63,0xeabb94],HAIR=[0x1b1410,0x4a2f1b,0x8a5a2b,0x2a2a2a],SHIRT=[0x2b6cb0,0xc0392b,0x2a9d8f,0xe9e9e9,0xe09f3e,0x5e548e,0x3a7d44,0x555b66],PANTS=[0x2f4a6d,0x40444a,0x8a7a58,0x222831];
+const made={};
+function kit(v){
+ if(made[v])return made[v];
+ const sk=SKIN[v%4],hr=HAIR[(v*3+1)%4],sh=SHIRT[v],pn=PANTS[(v+1)%4];
+ const head=[[0,1.8,0,.2,.23,.2,sk],[0,1.815,-.012,.217,.245,.215,hr,false,(x,y,z)=>y>1.915||(z<.03&&y>1.75)],[0,1.63,0,.07,.08,.07,sk]];
+ for(const d of[-1,1])head.push([d*.2,1.81,0,.03,.055,.035,sk],[d*.066,1.83,.178,.036,.022,.024,0xffffff],[d*.064,1.83,.198,.015,.017,.012,v%2?0x2e5a7a:0x3b2414],[d*.068,1.875,.19,.042,.01,.022,hr,true]);
+ head.push([0,1.785,.2,.022,.045,.038,sk],[0,1.715,.185,.052,.013,.024,0xa8524c]);
+ const body=[[0,1.22,0,.27,.34,.17,sh],[0,1.46,0,.34,.13,.18,sh],[0,.94,0,.24,.13,.15,pn],[0,.99,0,.25,.025,.165,0x222222,true]];
+ for(let y=1.1;y<1.5;y+=.075)body.push([0,y,.17,.012,.012,.02,0xf5f5f5]);
+ const leg=[[0,-.22,0,.11,.25,.115,pn],[0,-.62,0,.09,.25,.095,pn],[0,-.86,.05,.11,.065,.19,0x2b2b2b,true]];
+ const arm=[[0,-.14,0,.08,.19,.085,sh],[0,-.43,0,.062,.18,.065,v%3?sk:sh],[0,-.62,0,.06,.08,.045,sk],[0,-.6,.045,.022,.04,.022,sk]];
+ return made[v]={v,sk,sh,pn,head:voxels(head,.016),body:voxels(body,.025),leg:voxels(leg,.025),arm:voxels(arm,.022)};
+}
+const all=S.children.filter(g=>g.userData.limbs);
+all.forEach((g,n)=>{const K=kit(n%8),L=g.userData.limbs,far=[],near=[];
+ g.traverse(m=>{if(!m.isMesh)return;far.push(m);const a=m.material;if(m.userData.shirt||(m.parent===L[2]||m.parent===L[3])&&m.geometry===tube)m.material=mat(K.sh);else if(m.userData.head)m.material=mat(K.sk);else if((m.parent===L[0]||m.parent===L[1])&&m.geometry!==unit)m.material=mat(K.pn)});
+ [[K.head,g],[K.body,g],[K.leg,L[0]],[K.leg,L[1]],[K.arm,L[2]],[K.arm,L[3]]].forEach(([geo,p])=>{const m=new THREE.Mesh(geo,vm);m.castShadow=true;m.visible=false;p.add(m);near.push(m)});
+ g.userData.lod={far,near,on:false}});
+const prev=extra;extra=(dt,t)=>{prev(dt,t);
+ for(const g of all){const l=g.userData.lod,on=C.position.distanceTo(g.position)<(l.on?20:18);if(on===l.on)continue;l.on=on;for(const m of l.far)m.visible=!on;for(const m of l.near)m.visible=on}};
 })();
 </script>
 </body>
