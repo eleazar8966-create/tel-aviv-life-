@@ -1,0 +1,14 @@
+
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tel-aviv-life1",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-26",
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tel-aviv-life-db",
+"database_id": "da8f7fb4-286d-4c98-bebf-05e9b3f95148"    }
+  ]
+}
