@@ -369,7 +369,7 @@ function loop(t){
  extra(dt,t);R.render(S,C);
 }
 requestAnimationFrame(loop);
-if(token)api("/api/me").then(d=>enter(d.player)).catch(()=>{});
+if(token)addEventListener("load",()=>api("/api/me").then(d=>enter(d.player)).catch(()=>{}));
 </script>
 <script>
 (function(){
@@ -554,7 +554,7 @@ function build(data){
 }
 const btn=$("realmap"),credit=document.createElement("div");credit.textContent="נתוני מפה © תורמי OpenStreetMap";credit.style.display="none";$("info").appendChild(credit);
 function leave(){real=false;credit.style.display="none";btn.textContent="מפה אמיתית: דיזנגוף";if(back){[carX,carZ]=back.car}}
-btn.onclick=async()=>{
+let pending=null;btn.onclick=()=>pending||(pending=(async()=>{
  $("close").onclick();if(inside)return;
  if(real){[x,z]=back.me;mode="walk";leave();return}
  if(!loaded){note="טוען את המפה...";try{const a="(32.0748,34.7705,32.0808,34.7777)";
@@ -562,7 +562,7 @@ btn.onclick=async()=>{
  back={me:[x,z],car:[carX,carZ]};real=true;mode="walk";x=OX;z=0;
  for(let r=0;r<80&&realHit(x,z,1.5);r++){x=OX+rnd(-r,r);z=rnd(-r,r)}
  carX=x+3;carZ=z;credit.style.display="block";btn.textContent="חזרה לעיר";
-};
+})().finally(()=>pending=null));
 const prev=extra;extra=(dt,t)=>{prev(dt,t);if(real&&x<-9000)leave();wait-=dt;
  if(real&&!inside&&!busy&&wait<=0){const i=Math.round((x-OX)/94400/.007),j=Math.round(-z/111320/.006);if(!tiles.has(i+","+j))tile(i,j)}};
 })();
@@ -1409,6 +1409,7 @@ async function load(){if(busy||real)return;busy=true;since=Date.now();retry.styl
  await $("realmap").onclick();busy=false;
  if(!real){msg.textContent="המפה לא נטענה. בדוק את החיבור לאינטרנט, או אם הסינון חוסם את overpass-api.de";retry.style.display="block"}}
 retry.onclick=load;
+addEventListener("load",()=>setTimeout(()=>{if(!logged&&$("login").style.display==="none"){logged=true;load()}},0));
 const before=enter;enter=p=>{cash=p.money;document.getElementById("login").style.display="none";logged=true;cover.style.display="flex";load()};
 
 // ===== תחנות אוטובוס מסומנות, לפי המקומות האמיתיים =====
