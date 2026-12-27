@@ -479,11 +479,15 @@ function voxels(shapes,u){
   for(let i=Math.floor((cx-rx)/u);i<=(cx+rx)/u;i++)for(let j=Math.floor((cy-ry)/u);j<=(cy+ry)/u;j++)for(let k=Math.floor((cz-rz)/u);k<=(cz+rz)/u;k++){
    const px=(i+.5)*u,py=(j+.5)*u,pz=(k+.5)*u,a=(px-cx)/rx,b=(py-cy)/ry,d=(pz-cz)/rz;
    if(cube?Math.max(Math.abs(a),Math.abs(b),Math.abs(d))>1:a*a+b*b+d*d>1)continue;if(cond&&!cond(px,py,pz))continue;cells.set(i+","+j+","+k,[i,j,k,col])}}
- const pos=[],nor=[],clr=[];
+ // מחברים את הקוביות למשטח אחד ומחליקים אותו
+ const ids=new Map(),pts=[],clr=[],nb=[],idx=[];
+ const vert=(a,b,c,col)=>{const key=a+","+b+","+c;let n=ids.get(key);if(n===undefined){n=pts.length;ids.set(key,n);pts.push([a*u,b*u,c*u]);clr.push(col.r,col.g,col.b);nb.push(new Set())}return n};
  for(const[i,j,k,col]of cells.values())for(const n of DIR){if(cells.has((i+n[0])+","+(j+n[1])+","+(k+n[2])))continue;
   const a=n[0]?[0,1,0]:n[1]?[0,0,1]:[1,0,0],b=[n[1]*a[2]-n[2]*a[1],n[2]*a[0]-n[0]*a[2],n[0]*a[1]-n[1]*a[0]];
-  for(const[p,q]of[[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]){const c=[i,j,k];for(let m=0;m<3;m++)pos.push((c[m]+.5+(n[m]+p*a[m]+q*b[m])/2)*u);nor.push(...n);clr.push(col.r,col.g,col.b)}}
- const g=new THREE.BufferGeometry();[["position",pos],["normal",nor],["color",clr]].forEach(([n,v])=>g.setAttribute(n,new THREE.Float32BufferAttribute(v,3)));return g;
+  const q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([p,r])=>{const c=[i,j,k];return vert(...[0,1,2].map(m=>c[m]+(1+n[m]+p*a[m]+r*b[m])/2),col)});
+  idx.push(q[0],q[1],q[2],q[0],q[2],q[3]);for(let m=0;m<4;m++){nb[q[m]].add(q[(m+1)%4]);nb[q[(m+1)%4]].add(q[m])}}
+ let cur=pts;for(let it=0;it<6;it++){const f=it%2?-.53:.5;cur=cur.map((p,n)=>{const avg=[0,0,0];for(const o of nb[n])for(let m=0;m<3;m++)avg[m]+=cur[o][m]/nb[n].size;return p.map((v,m)=>v+(avg[m]-v)*f)})}
+ const g=new THREE.BufferGeometry();[["position",cur.flat()],["color",clr]].forEach(([n,v])=>g.setAttribute(n,new THREE.Float32BufferAttribute(v,3)));g.setIndex(idx);g.computeVertexNormals();return g;
 }
 const SKIN=[0xf1c9a5,0xdfae88,0xc28a63,0xeabb94],HAIR=[0x1b1410,0x4a2f1b,0x8a5a2b,0x2a2a2a],SHIRT=[0x2b6cb0,0xc0392b,0x2a9d8f,0xe9e9e9,0xe09f3e,0x5e548e,0x3a7d44,0x555b66],PANTS=[0x2f4a6d,0x40444a,0x8a7a58,0x222831];
 const made={};
@@ -491,21 +495,25 @@ function kit(v){
  if(made[v])return made[v];
  const sk=SKIN[v%4],hr=HAIR[(v*3+1)%4],sh=SHIRT[v],pn=PANTS[(v+1)%4];
  const head=[[0,1.8,0,.2,.23,.2,sk],[0,1.815,-.012,.217,.245,.215,hr,false,(x,y,z)=>y>1.915||(z<.03&&y>1.75)],[0,1.63,0,.07,.08,.07,sk]];
- for(const d of[-1,1])head.push([d*.2,1.81,0,.03,.055,.035,sk],[d*.066,1.83,.178,.036,.022,.024,0xffffff],[d*.064,1.83,.198,.015,.017,.012,v%2?0x2e5a7a:0x3b2414],[d*.068,1.875,.19,.042,.01,.022,hr,true]);
- head.push([0,1.785,.2,.022,.045,.038,sk],[0,1.715,.185,.052,.013,.024,0xa8524c]);
+ for(const d of[-1,1])head.push([d*.2,1.81,0,.03,.055,.035,sk]);
+ head.push([0,1.785,.2,.026,.048,.04,sk]);
  const body=[[0,1.22,0,.27,.34,.17,sh],[0,1.46,0,.34,.13,.18,sh],[0,.94,0,.24,.13,.15,pn],[0,.99,0,.25,.025,.165,0x222222,true]];
  for(let y=1.1;y<1.5;y+=.075)body.push([0,y,.17,.012,.012,.02,0xf5f5f5]);
  const leg=[[0,-.22,0,.11,.25,.115,pn],[0,-.62,0,.09,.25,.095,pn],[0,-.86,.05,.11,.065,.19,0x2b2b2b,true]];
  const arm=[[0,-.14,0,.08,.19,.085,sh],[0,-.43,0,.062,.18,.065,v%3?sk:sh],[0,-.62,0,.06,.08,.045,sk],[0,-.6,.045,.022,.04,.022,sk]];
- return made[v]={v,sk,sh,pn,head:voxels(head,.016),body:voxels(body,.025),leg:voxels(leg,.025),arm:voxels(arm,.022)};
+ return made[v]={v,sk,sh,pn,hr,head:voxels(head,.012),body:voxels(body,.02),leg:voxels(leg,.022),arm:voxels(arm,.018)};
 }
 const all=S.children.filter(g=>g.userData.limbs);
 all.forEach((g,n)=>{const K=kit(n%8),L=g.userData.limbs,far=[],near=[];
  g.traverse(m=>{if(!m.isMesh)return;far.push(m);const a=m.material;if(m.userData.shirt||(m.parent===L[2]||m.parent===L[3])&&m.geometry===tube)m.material=mat(K.sh);else if(m.userData.head)m.material=mat(K.sk);else if((m.parent===L[0]||m.parent===L[1])&&m.geometry!==unit)m.material=mat(K.pn)});
  [[K.head,g],[K.body,g],[K.leg,L[0]],[K.leg,L[1]],[K.arm,L[2]],[K.arm,L[3]]].forEach(([geo,p])=>{const m=new THREE.Mesh(geo,vm);m.castShadow=true;m.visible=false;p.add(m);near.push(m)});
+ // עיניים, גבות ופה כצורות עגולות וחדות
+ for(const d of[-1,1])for(const[c,px,py,pz,a,b,e]of[[0xffffff,.066,1.83,.18,.032,.019,.016],[n%2?0x2e5a7a:0x3b2414,.064,1.83,.194,.013,.014,.006],[0x111111,.064,1.83,.199,.006,.007,.003],[K.hr,.068,1.872,.188,.042,.008,.014]]){const m=part(ball,c,a,b,e,d*px,py,pz,g);m.visible=false;near.push(m)}
+ const lips=part(ball,0xa8524c,.05,.011,.016,0,1.718,.183,g);lips.visible=false;near.push(lips);
  g.userData.lod={far,near,on:false}});
-const prev=extra;extra=(dt,t)=>{prev(dt,t);
- for(const g of all){const l=g.userData.lod,on=C.position.distanceTo(g.position)<(l.on?20:18);if(on===l.on)continue;l.on=on;for(const m of l.far)m.visible=!on;for(const m of l.near)m.visible=on}};
+let range=30,avg=.02;
+const prev=extra;extra=(dt,t)=>{prev(dt,t);avg+=(dt-avg)*.02;if(avg>.042&&range>12){range=12;}
+ for(const g of all){const l=g.userData.lod,on=C.position.distanceTo(g.position)<range+(l.on?2:0);if(on===l.on)continue;l.on=on;for(const m of l.far)m.visible=!on;for(const m of l.near)m.visible=on}};
 })();
 </script>
 </body>
