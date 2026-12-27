@@ -107,9 +107,12 @@ for(const bx of mids)for(const bz of mids){
   const h=rnd(8,22),x=bx+ox,z=bz+oz;
   box(22,h,22,pick(walls),x,h/2,z);box(23,.6,23,0xeeeae0,x,h,z);box(22.6,.3,22.6,pick([0x8c2f23,0x2c6e9b,0x2e5d3a]),x,3.2,z);
   solid.push([x,z,11,11]);
-  const fx=Math.sign(ox),fz=Math.sign(oz),K=KINDS[slot++];
-  if(K){box(12,1.1,.5,K[1],x,4.2,z+fz*12);sign(K[0],x,5.6,z+fz*12.3,fz>0?0:Math.PI);box(2.4,3,.3,0x20140c,x,1.5,z+fz*11.4);doors.push({name:K[0],color:K[1],type:K[2],x,z:z+fz*13})}
-  for(let y=6;y<h-2;y+=4){box(.9,.9,12,0xf7f4ea,x+fx*11.3,y,z);part(tube,0xf7f4ea,.9,.9,.9,x+fx*11,y,z+6);part(tube,0xf7f4ea,.9,.9,.9,x+fx*11,y,z-6);box(12,.9,.9,0xf7f4ea,x,y,z+fz*11.3)}
+  const fx=Math.sign(ox),fz=Math.sign(oz),n=slot++,E=[["פיצרייה",0xd84315,"tables"],["דירה",0x5c6bc0,"home"],["חנות בגדים",0x8e24aa,"shelves"],["משרד הייטק",0x0277bd,"desks"],["חנות ספרים",0x5d4037,"shelves"],["דירת גג",0x00897b,"home"],["משרד עורכי דין",0x37474f,"desks"],["פלאפל",0x558b2f,"tables"]],K=KINDS[n]||E[n%8],st=n%4;
+  if(st===1){const r=part(new THREE.ConeGeometry(1,1,4),0xb5452f,16,5,16,x,h+2.8,z);r.rotation.y=Math.PI/4}
+  if(st===2)for(let y=5;y<h-1;y+=3){box(22.4,1.2,22.4,0x2f5f7a,x,y,z)}
+  if(st===3){for(const i of[-11,-5.5,5.5,11])for(const j of[-11.2,11.2])box(.8,h,.5,0xc9a878,x+i,h/2,z+j);box(24,1,24,0xc9a878,x,h+.4,z)}
+  if(K){box(12,1.1,.5,K[1],x,4.2,z+fz*12);sign(K[0],x,5.6,z+fz*12.3,fz>0?0:Math.PI);box(2.4,3,.3,0x20140c,x,1.5,z+fz*11.4);doors.push({name:K[0],color:K[1],type:K[2],main:!!KINDS[n],x,z:z+fz*13})}
+  for(let y=6;st===0&&y<h-2;y+=4){box(.9,.9,12,0xf7f4ea,x+fx*11.3,y,z);part(tube,0xf7f4ea,.9,.9,.9,x+fx*11,y,z+6);part(tube,0xf7f4ea,.9,.9,.9,x+fx*11,y,z-6);box(12,.9,.9,0xf7f4ea,x,y,z+fz*11.3)}
   for(const k of[-6,0,6]){box(.15,2.3,4.4,0x24495c,x+fx*11.05,1.4,z+k);box(4.4,2.3,.15,0x24495c,x+k,1.4,z+fz*11.05)}
   part(tube,0xf0f0f0,1.3,2.2,1.3,x+4,h+1.4,z-4);box(5,.15,3,0x1f3552,x-3,h+.8,z+3).rotation.x=-.5;
  }
@@ -121,7 +124,8 @@ doors.forEach((d,i)=>{const cx=400+i*40;d.cx=cx;d.solid=[];
  box(2.4,.05,1.4,0x2e7d32,cx,.05,7);sign(d.name,cx,2.9,-7.7);
  const put=(w,hh,dp,c,px,pz,y)=>{box(w,hh,dp,c,cx+px,y===undefined?hh/2:y,pz);if(y===undefined)d.solid.push([cx+px,pz,w/2,dp/2])};
  for(const px of[-5,0,5])for(const pz of[-4,1]){
-  if(d.type==="shelves"){put(1,2,3.6,0x8d6e63,px,pz);for(let k=-1;k<=1;k++)put(1.1,.35,.8,[0xe53935,0xfdd835,0x1e88e5][k+1],px,pz+k,2.2)}
+  if(d.type==="home"){if(pz<0){if(px<0){put(2.4,.6,3,0xf5f5f5,px,pz);put(2.4,.3,.8,0x90caf9,px,pz-1,.8)}else if(px>0){put(1.4,3,2,0x6d4c41,px,pz)}else put(2,.1,2,0xb23a48,px,pz,.06)}else if(px<0){put(3,.7,1.2,0x2e7d8a,px,pz);put(3,1,.3,0x2e7d8a,px,pz+.7,1)}else if(px>0){put(1.6,.9,1.6,0x9c6b3f,px,pz)}}
+  else if(d.type==="shelves"){put(1,2,3.6,0x8d6e63,px,pz);for(let k=-1;k<=1;k++)put(1.1,.35,.8,[0xe53935,0xfdd835,0x1e88e5][k+1],px,pz+k,2.2)}
   else if(d.type==="beds"){put(1.4,.6,2.6,0xffffff,px,pz);put(1.2,.2,.6,0x90caf9,px,pz-.9,.75)}
   else if(d.type==="stalls"){put(2.4,1,1.2,0x8a5a2b,px,pz);for(let k=0;k<6;k++)part(ball,[0xe53935,0xfb8c00,0x7cb342][k%3],.2,.2,.2,cx+px-.9+k*.36,1.2,pz)}
   else if(d.type==="trucks"){if(pz<0){put(2.2,2,4,0xc62828,px,pz);put(.4,.15,3,0xcccccc,px,pz,2.1)}}
@@ -244,7 +248,7 @@ function draw(cv,scale,cx,cz){
 }
 $("open").onclick=()=>$("phone").style.display="block";
 $("close").onclick=()=>$("phone").style.display="none";
-doors.forEach(d=>spots.push([d.name,d.x,d.z]));
+doors.filter(d=>d.main).forEach(d=>spots.push([d.name,d.x,d.z]));
 $("job").onclick=()=>{goal=pick(spots.filter(s=>Math.hypot(x-s[1],z-s[2])>60));beam.visible=true;beam.position.set(goal[1],15,goal[2]);$("close").onclick()};
 $("map").onclick=async e=>{
  const r=e.target.getBoundingClientRect(),a=((e.clientX-r.left)/r.width*360-180)/1.05,b=((e.clientY-r.top)/r.height*360-180)/1.05;
@@ -332,7 +336,7 @@ const tree=(x,z)=>{part(tube,0x6b5136,.2,3,.2,x,1.5,z);part(ball,0x3f7d3a,1.4,1.
 // שדרות רוטשילד
 for(let t=-144;t<=144;t+=8){if(lines.some(l=>Math.abs(t-l)<10))continue;box(8,.1,2,0x5d9b48,t,.06,40);tree(t,40)}
 // סמטאות
-[[-80,-80,"סמטת התאנה"],[0,80,"סמטת הרימון"],[-80,80,"סמטת הזית"]].forEach(([bx,bz,n])=>{box(7,.06,52,0x8d8577,bx,.03,bz);for(let k=-20;k<=20;k+=10){part(tube,0x333333,.08,3,.08,bx+3,1.5,bz+k);part(ball,0xffe08a,.25,.25,.25,bx+3,3.1,bz+k)}sign(n,bx,4.5,bz+27)});
+[[-80,-80,"סמטת התאנה"],[0,80,"סמטת הרימון"],[-80,80,"סמטת הזית"],[-80,0,"סמטת התמר"],[0,-80,"סמטת הגפן"],[80,-80,"סמטת האלון"],[80,80,"סמטת השקד"]].forEach(([bx,bz,n])=>{box(7,.06,52,0x8d8577,bx,.03,bz);for(let k=-20;k<=20;k+=10){part(tube,0x333333,.08,3,.08,bx+3,1.5,bz+k);part(ball,0xffe08a,.25,.25,.25,bx+3,3.1,bz+k)}sign(n,bx,4.5,bz+27)});
 // גנים וחניון ליד החוף
 [[-80,"גן העצמאות"],[80,"גן צ'ארלס קלור"]].forEach(([gz,n])=>{box(17,.1,44,0x5d9b48,-137,.02,gz);for(let k=-18;k<=18;k+=9){tree(-143,gz+k);tree(-131,gz+k);box(.6,.45,1.8,0x8a5a2b,-137,.45,gz+k)}sign(n,-129,4,gz,Math.PI/2);spots.push([n,-137,gz])});
 box(17,.06,30,0x55585c,-137,.03,0);for(let k=-12;k<=12;k+=4)box(7,.02,.15,0xffffff,-137,.08,k);sign("חניון החוף",-129,3,0,Math.PI/2);
@@ -353,6 +357,26 @@ const board=document.createElement("div");board.style.cssText="position:fixed;di
  board.style.display=i<0?"none":"block";
  if(i>=0){const e=wait(STOPS[i],140);board.textContent="רכבת ישראל\n"+RAIL[i]+": "+(e<1?"הרכבת בתחנה":"בעוד "+Math.ceil(e)+" שניות")}
 })();
+})();
+</script>
+<button id="order" style="position:fixed;display:none;bottom:170px;left:20px;background:#2e7d32">הזמנה</button>
+<div id="menu" style="position:fixed;display:none;left:50%;top:50%;transform:translate(-50%,-50%);width:250px;background:#14181d;border-radius:20px;padding:14px;text-align:center;z-index:20"></div>
+<script>
+(function(){
+// מגדלים ובניינים ברקע, מעבר לגבולות ההליכה
+const colors=[0x8fb4cc,0x6d93ab,0xb8c4cc,0x4f7f95,0xd9cdb4];
+for(let i=0;i<60;i++){const side=i%3,h=i%2?rnd(30,75):rnd(10,22),w=rnd(8,15),a=rnd(-220,220);
+ const px=side===0?rnd(165,240):a,pz=side===0?a:(side===1?-1:1)*rnd(168,235);
+ if(i%4===1)part(tube,pick(colors),w/2,h,w/2,px,h/2,pz);else box(w,h,w,pick(colors),px,h/2,pz);
+ for(let y=4;y<h;y+=5)box(w+.2,.4,w+.2,0xeeeae0,px,y,pz)}
+const MENUS={"פיצרייה":["מגש פיצה","לחם שום","שתייה"],"פלאפל":["מנת פלאפל","שווארמה","סלט"],"מסעדה":["ארוחה עסקית","מרק","קינוח"],"בית קפה":["קפה","מאפה","כריך"],"מאפייה":["חלה","בורקס","עוגה"],"סופרמרקט":["חלב","לחם","פירות"],"שוק":["ירקות","פיצוחים","תבלינים"],"חנות בגדים":["חולצה","מכנסיים","נעליים"],"חנות ספרים":["ספר","מחברת","עט"],"קניון":["משחק","תיק","שעון"]};
+const bag=[],btn=$("order"),menu=$("menu");
+const add=(text,f)=>{const b=document.createElement("button");b.textContent=text;b.style.cssText="width:100%;margin-top:8px;background:#2b6cb0";b.onclick=f;menu.appendChild(b)};
+btn.onclick=()=>{menu.textContent=inside.name+" | בתיק: "+(bag.join(", ")||"ריק");
+ for(const item of MENUS[inside.name])add(item+" - 30 ₪",async()=>{menu.style.display="none";if(await act("food")){bag.push(item);note="הזמנת "+item}});
+ add("סגירה",()=>menu.style.display="none");menu.style.display="block"};
+(function tick(){requestAnimationFrame(tick);
+ btn.style.display=inside&&MENUS[inside.name]?"block":"none";if(!inside)menu.style.display="none"})();
 })();
 </script>
 </body>
