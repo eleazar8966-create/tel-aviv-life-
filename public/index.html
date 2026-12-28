@@ -544,7 +544,7 @@ function build(data){
    if(w>2)streets.push(q);
    for(let i=1;i<q.length;i++){const[a,b]=q[i-1],[c,d]=q[i],l=Math.hypot(c-a,d-b)||1,fx=(c-a)/l,fz=(d-b)/l;
     const strip=(list,half,y,from,to,off)=>{const u=-fz*half,v=fx*half,ax=a+fx*from-fz*off,az=b+fz*from+fx*off,bx=a+fx*to-fz*off,bz=b+fz*to+fx*off;list.push(ax+u,y,az+v,bx+u,y,bz+v,ax-u,y,az-v,ax-u,y,az-v,bx+u,y,bz+v,bx-u,y,bz-v)};
-    if(w>2){strip(walkway,w+2.4,.03,0,l,0);strip(road,w,.06,0,l,0);for(let k=6;k<l-7;k+=6)strip(paintw,.07,.075,k,k+3,0);
+    if(w>2){strip(walkway,w+3.6,.03,0,l,0);strip(road,w,.06,0,l,0);for(let k=6;k<l-7;k+=6)strip(paintw,.07,.075,k,k+3,0);
      if(l>16)for(const side of[-1,1]){strip(curb,.12,.085,5,l-5,side*w)}
      if(l>24)for(let k=-w+.8;k<w-.4;k+=1.1)strip(paintw,.28,.08,3.5,6.5,k)}
     else strip(walkway,w,.04,0,l,0)}
@@ -774,11 +774,12 @@ function buildWalks(){ // מדרכה = רצף נקודות כל 2 מטר משנ�
  const near=streets.filter(q=>q.some(p=>Math.hypot(p[0]-x,p[1]-z)<130)),segs=[];
  for(const q of near)for(let i=1;i<q.length;i++)segs.push([q[i-1],q[i]]);
  const free=(px,pz)=>Math.hypot(px-x,pz-z)<100&&!segs.some(([a,b])=>segD(px,pz,a,b)<4.1)&&!realHit(px,pz,.3);
- for(const q of near)for(const side of[-4.6,4.6]){let run=[];
+ for(const q of near)for(const side of[-6.7,6.7]){let run=[];
   const end=()=>{if(run.length>5)walks.push(run);run=[]};
   for(let i=1;i<q.length;i++){const a=q[i-1],b=q[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.1)continue;const fx=(b[0]-a[0])/l,fz=(b[1]-a[1])/l;
-   for(let d=0;d<l;d+=2){const px=a[0]+fx*d-fz*side,pz=a[1]+fz*d+fx*side,last=run[run.length-1];
-    if(!free(px,pz)){end();continue}
+   for(let d=0;d<l;d+=2){let px=a[0]+fx*d-fz*side,pz=a[1]+fz*d+fx*side;const last=run[run.length-1];
+    if(!free(px,pz)){const k=Math.sign(side)*4.6;px=a[0]+fx*d-fz*k;pz=a[1]+fz*d+fx*k; // אין מקום: צמוד לכביש
+     if(!free(px,pz)||(window.PARKED||[]).some(o=>Math.hypot(o.p[0]-px,o.p[1]-pz)<2.8)){end();continue}}
     if(last){const g=Math.hypot(px-last[0],pz-last[1]);if(g<1)continue;if(g>4.5)end()}
     run.push([px,pz])}}
   end()}
@@ -837,22 +838,89 @@ const take=ui("bottom:300px;background:#6a1b9a","לקחת"),gas=ui("bottom:350px
 const pump=new THREE.Group();S.add(pump);box(.8,1.6,.5,0xd32f2f,0,.8,0,pump);box(6,.25,4,0xffffff,0,3.6,0,pump);for(const a of[-2.8,2.8])box(.15,3.6,.15,0x888888,a,1.8,0,pump);
 const along=(q,i,t,off)=>{const a=q[i],b=q[i+1],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;return[a[0]+dx*t-dz/l*off,a[1]+dz*t+dx/l*off,dx/l,dz/l,l]};
 const nearby=r=>streets.filter(q=>q.some(p=>Math.hypot(p[0]-x,p[1]-z)<r));
+function baySpots(r){const near=nearby(r+30),segs=[],out=[];
+ for(const q of near)for(let i=1;i<q.length;i++)segs.push([q[i-1],q[i]]);
+ // צמתים: לא חונים ליד מעבר חציה ורמזור
+ const deg=new Map();for(const[a,b]of segs)for(const p of[a,b]){const k=p.join(),v=deg.get(k)||{p,n:0};v.n++;deg.set(k,v)}const cross=[...deg.values()].filter(v=>v.n>2).map(v=>v.p);
+ const dist=(px,pz,[a,b])=>{const u=b[0]-a[0],v=b[1]-a[1],k=Math.max(0,Math.min(1,((px-a[0])*u+(pz-a[1])*v)/(u*u+v*v||1)));return Math.hypot(px-a[0]-u*k,pz-a[1]-v*k)};
+ for(const q of near){let acc=3;for(let i=1;i<q.length;i++){const a=q[i-1],b=q[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.1)continue;const fx=(b[0]-a[0])/l,fz=(b[1]-a[1])/l;
+   for(;acc<l;acc+=7)for(const side of[1,-1]){const px=a[0]+fx*acc-fz*4.95*side,pz=a[1]+fz*acc+fx*4.95*side;
+     if(Math.hypot(px-x,pz-z)>r||cross.some(c=>Math.hypot(c[0]-px,c[1]-pz)<11.5)||segs.some(g=>dist(px,pz,g)<4.75)||out.some(o=>Math.hypot(o[0]-px,o[1]-pz)<6.5))continue;
+     if([-2,0,2].some(k=>polys.some(p=>inPoly2(px+fx*k,pz+fz*k,p))))continue;
+     out.push([px,pz,Math.atan2(fx*side,fz*side)])}
+   acc-=l}}
+ return out}
+const bayLine=new THREE.MeshBasicMaterial({color:0xffffff}),bayFloor=new THREE.MeshStandardMaterial({color:0x4a4f57,roughness:1});
+function bay(){const g=new THREE.Group();S.add(g);box(2.3,.02,5.6,bayFloor,0,.09,0,g);
+ for(const k of[-1.15,1.15])box(.1,.025,5.6,bayLine,k,.095,0,g);for(const k of[-2.8,2.8])box(2.4,.025,.1,bayLine,0,.095,k,g);return g}
+const bayAt=(g,[px,pz,a])=>{g.position.set(px,0,pz);g.rotation.y=a};
+const ownBays=[];
 function setup(){
- const c=nearby(70);if(!c.length)return;ready=true;home=[x,z];pump.position.set(x-9,0,z+8);
- Object.keys(TYPES).forEach((k,n)=>{const g=model(k,[0x1f5fa8,0x222222,0x00897b,0xc62828,0xfbc02d][n]),p=[x+5+n*2.6,z+6];g.position.set(p[0],0,p[1]);parked.push({k,g,p})});
+ const c=nearby(70);if(!c.length)return;ready=true;home=[x,z];pump.position.set(x-11,0,z+10);
+ const spots=baySpots(80).sort((a,b)=>Math.hypot(a[0]-x,a[1]-z)-Math.hypot(b[0]-x,b[1]-z)).filter(s=>Math.hypot(s[0]-x,s[1]-z)>3);
+ const put=(g,s)=>{bayAt(g,s);const b=bay();bayAt(b,s);ownBays.push(b)};
+ if(mode==="walk"&&spots.length){const s=spots.shift();carX=s[0];carZ=s[1];carH=s[2];put(myCar,s)}
+ Object.keys(TYPES).forEach((k,n)=>{const g=model(k,[0x1f5fa8,0x222222,0x00897b,0xc62828,0xfbc02d][n]),s=spots.shift()||[x+9,z+6+n*3,0];put(g,s);parked.push({k,g,p:[s[0],s[1]]})});
 }
+// רמזורים: ציר א ירוק 7, צהוב 2, כולם אדום 1, ואז ציר ב
+const CYCLE=20;let clockT=0;
+const lampState=axis=>{const t=(clockT+(axis?10:0))%CYCLE;return t<7?["g",7-t]:t<9?["y",9-t]:["r",CYCLE-t]};
+function head(parent,yaw){const g=new THREE.Group();g.rotation.y=yaw;parent.add(g);box(.5,1.5,.3,0x1b1d20,0,3.9,.25,g);
+ const lamps=["r","y","g"].map((c,i)=>part(ball,new THREE.MeshBasicMaterial({color:0x333333}),.17,.17,.08,0,4.38-i*.45,.42,g));
+ const cv=document.createElement("canvas");cv.width=128;cv.height=96;const tex=new THREE.CanvasTexture(cv);
+ const board=new THREE.Mesh(new THREE.PlaneGeometry(.95,.72),new THREE.MeshBasicMaterial({map:tex,toneMapped:false}));board.position.set(0,2.75,.42);g.add(board);
+ return{lamps,cv,tex,board,shown:""}}
+function paint(h,axis){const[c,left]=lampState(axis);h.lamps[0].material.color.set(c==="r"?0xff1f1f:0x3a1111);h.lamps[1].material.color.set(c==="y"?0xffc400:0x3a3011);h.lamps[2].material.color.set(c==="g"?0x10e060:0x0f3320);
+ const text=c==="r"?String(Math.ceil(left)):"";h.board.visible=!!text;if(text===h.shown||!text)return;h.shown=text;const q=h.cv.getContext("2d");q.fillStyle="#111";q.fillRect(0,0,128,96);q.fillStyle="#ff3b30";q.font="bold 72px Arial";q.textAlign="center";q.fillText(text,64,74);h.tex.needsUpdate=true}
 function signals(){
  center=[x,z];for(const l of lights)S.remove(l.g);lights.length=0;
- const count=new Map();for(const q of nearby(120))for(const p of q){const k=p.join(),v=count.get(k)||{p,n:0};v.n++;count.set(k,v)}
- [...count.values()].filter(v=>v.n>1&&Math.hypot(v.p[0]-x,v.p[1]-z)<100).slice(0,10).forEach(v=>{const g=new THREE.Group();g.position.set(v.p[0]+5,0,v.p[1]+5);S.add(g);
-  part(tube,0x333333,.1,4,.1,0,2,0,g);const bulb=part(ball,new THREE.MeshBasicMaterial({color:0x00c853}),.28,.28,.28,0,4.2,0,g);lights.push({g,p:v.p,bulb})});
+ const at=new Map();for(const q of nearby(120))q.forEach((p,i)=>{const k=p.join(),v=at.get(k)||{p,d:[]};for(const o of[q[i-1],q[i+1]])if(o){const l=Math.hypot(o[0]-p[0],o[1]-p[1])||1;v.d.push([(o[0]-p[0])/l,(o[1]-p[1])/l])}at.set(k,v)});
+ const cross=[...at.values()].filter(v=>v.d.length>2&&v.d.some(u=>Math.abs(u[0]*v.d[0][0]+u[1]*v.d[0][1])<.6)&&Math.hypot(v.p[0]-x,v.p[1]-z)<100)
+  .sort((a,b)=>Math.hypot(a.p[0]-x,a.p[1]-z)-Math.hypot(b.p[0]-x,b.p[1]-z));
+ for(const v of cross){if(lights.length>=10)break;if(lights.some(l=>Math.hypot(l.p[0]-v.p[0],l.p[1]-v.p[1])<25))continue;
+  const[ux,uz]=v.d[0],nx=-uz,nz=ux,g=new THREE.Group();S.add(g);
+  const heads=[];for(const sx of[1,-1]){const post=new THREE.Group();post.position.set(v.p[0]+(ux+nx)*5.2*sx,0,v.p[1]+(uz+nz)*5.2*sx);g.add(post);part(tube,0x333333,.09,4.6,.09,0,2.3,0,post);
+   for(const[axis,dx,dz]of[[0,ux*sx,uz*sx],[1,nx*sx,nz*sx]]){const h=head(post,Math.atan2(dx,dz));h.axis=axis;heads.push(h)}}
+  lights.push({g,p:v.p,u:[ux,uz],heads})}
 }
-function spawn(v){const c=[];for(const q of streets)for(let i=0;i<q.length-1;i++){const d=Math.hypot(q[i][0]-x,q[i][1]-z);if(d>25&&d<100)c.push([q,i])}if(!c.length)return false;[v.q,v.i]=pick(c);v.t=Math.random()*.9;return true}
-["car","car","car","car","truck","car","bus","car","truck","car"].forEach((k,n)=>{const g=model(k,[0xf2f2f2,0x1f5fa8,0x222222,0xb23a30,0xf2b705][n%5]);g.visible=false;traffic.push({g,q:null,v:6+n%4})});
+const axisOf=(l,dx,dz)=>Math.abs(dx*l.u[0]+dz*l.u[1])>.7?0:1;
+// האור האדום או הצהוב שלפניי, אם יש
+const redAhead=(px,pz,dx,dz,far)=>{for(const l of lights){const f=(l.p[0]-px)*dx+(l.p[1]-pz)*dz,side=Math.abs((l.p[0]-px)*dz-(l.p[1]-pz)*dx);if(f>4.8&&f<far&&side<3.5){const[c,left]=lampState(axisOf(l,dx,dz));if(c!=="g")return{c,left}}}return null};
+const sign2=document.createElement("div");sign2.style.cssText="position:fixed;display:none;top:120px;left:50%;transform:translateX(-50%);z-index:5;background:#14181de6;color:#fff;border-radius:14px;padding:8px 16px;font:bold 18px Arial;white-space:nowrap;pointer-events:none";document.body.appendChild(sign2);
+
+// תנועה: כל רכב עצם נפרד, בנתיב הימני, בשני הכיוונים
+function pose(o){const q=o.q,i=o.dir>0?o.i:q.length-2-o.i,a=q[o.dir>0?i:i+1],b=q[o.dir>0?i+1:i],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;
+ return[a[0]+dx*o.t-dz/l*1.9,a[1]+dz*o.t+dx/l*1.9,dx/l,dz/l,l]}
+const clearOf=(o,px,pz,d)=>traffic.every(u=>u===o||!u.g.visible||Math.hypot(u.g.position.x-px,u.g.position.z-pz)>d);
+function spawn(o){const c=nearby(110).filter(q=>q.length>1);if(!c.length)return false;
+ for(let n=0;n<25;n++){o.q=pick(c);o.dir=Math.random()<.5?1:-1;o.i=Math.floor(Math.random()*(o.q.length-1));o.t=Math.random();
+  const[px,pz]=pose(o),d=Math.hypot(px-x,pz-z);if(d>35&&d<110&&clearOf(o,px,pz,15)){o.stuck=0;o.g.position.set(px,0,pz);o.g.visible=true;return true}}
+ o.q=null;return false}
+// בסוף רחוב ממשיכים לרחוב שמחובר אליו
+function onward(o){const end=o.dir>0?o.q[o.q.length-1]:o.q[0],next=[];
+ for(const q of streets)if(q!==o.q&&q.length>1){if(Math.hypot(q[0][0]-end[0],q[0][1]-end[1])<1)next.push([q,1]);else if(Math.hypot(q[q.length-1][0]-end[0],q[q.length-1][1]-end[1])<1)next.push([q,-1])}
+ if(!next.length){o.q=null;return}[o.q,o.dir]=pick(next);o.i=0;o.t=0}
+function drive(dt){
+ traffic.forEach((o,n)=>{
+  if(!o.q||Math.hypot(o.g.position.x-x,o.g.position.z-z)>140){o.g.visible=false;if(!spawn(o))return}
+  const[px,pz,dx,dz,l]=pose(o),long=o.long||8;
+  const ahead=(a,b,d,w)=>{const f=(a-px)*dx+(b-pz)*dz;return f>0&&f<d&&Math.abs((a-px)*dz-(b-pz)*dx)<w};
+  const red=redAhead(px,pz,dx,dz,9),person=ahead(x,z,7,2)||people.some(p=>p.g.visible&&ahead(p.g.position.x,p.g.position.z,5,1.6));
+  const car=traffic.some((u,m)=>{if(u===o||!u.g.visible)return false;const ux=u.g.position.x,uz=u.g.position.z;
+    if(ahead(ux,uz,Math.max(long,u.long||8),2.2))return true;
+    return m<n&&Math.hypot(ux-px-dx*4,uz-pz-dz*4)<3.5}) // בצומת: אחד נותן לשני לעבור
+   ||parked.some(u=>u.g.visible&&ahead(u.p[0],u.p[1],6,1.7))||(mode!=="car"&&ahead(carX,carZ,6,1.7));
+  if(!red&&!person&&!car){o.stuck=0;o.t+=o.v*dt/l;while(o.q&&o.t>=1){o.t-=1;if(++o.i>=o.q.length-1){onward(o)}}if(!o.q){o.g.visible=false;return}}
+  else if(!red)o.stuck=(o.stuck||0)+dt;
+  // רכב שנתקע זמן רב מוחלף ברכב אחר במקום פנוי
+  if(o.stuck>9&&Math.hypot(px-x,pz-z)>(person?30:12)){o.g.visible=false;o.q=null;return}
+  const[nx,nz,fx,fz]=pose(o);o.g.position.set(nx,0,nz);o.g.rotation.y=Math.atan2(fx,fz)});
+}
+["car","car","car","car","truck","car","bus","car","truck","car"].forEach((k,n)=>{const g=model(k,[0xf2f2f2,0x1f5fa8,0x222222,0xb23a30,0xf2b705][n%5]);g.visible=false;traffic.push({g,q:null,v:6+n%4,long:k==="bus"?13:k==="truck"?10:8})});
 [["משטרה",0x1a237e,0x2979ff],["אמבולנס",0xf5f5f5,0xff1744]].forEach(([name,c,l])=>{const g=model("car",c);box(1,.2,.4,l,0,1.75,-.3,g);g.visible=false;traffic.push({g,q:null,v:10})});
 const oldBlocks=blocks;blocks=(nx,nz,r)=>oldBlocks(nx,nz,r)||(real&&traffic.some(o=>{const p=o.g.position,d=Math.hypot(nx-p.x,nz-p.z);return o.g.visible&&d<r+1.4&&d<Math.hypot(x-p.x,z-p.z)}));
 let choice=null;
-window.PARKED=parked;
+window.PARKED=parked;window.TRAFFIC=traffic;window.LIGHTS=lights;
 const solidHit=realHit;realHit=(px,pz,r)=>{if(solidHit(px,pz,r))return true;if(r<.4)return false;
  const closer=(q,d)=>{const n=Math.hypot(px-q.x,pz-q.z);return n<d&&n<Math.hypot(x-q.x,z-q.z)},car=mode==="car";
  return people.some(p=>p.g.visible&&closer(p.g.position,car?1.8:.75))||traffic.some(o=>o.g.visible&&closer(o.g.position,car?2.8:1.8))
@@ -875,29 +943,24 @@ function fillGas(){gasAt=[x,z];
  const free=(px,pz)=>!stations.some(s=>Math.hypot(s.x-px,s.z-pz)<60)&&!polys.some(q=>Math.hypot(q[0][0]-px,q[0][1]-pz)<60&&inPoly2(px,pz,q));
  for(const e of(window.NAV?NAV.poi:[])){const px=e[1][0]+2000,pz=e[1][1];if(e[2]==="fuel"&&Math.hypot(px-x,pz-z)<150&&free(px,pz))station(px,pz,0)}
  for(const q of nearby(120))for(let i=0;i<q.length-1;i++){const a=q[i],b=q[i+1],mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2,key=Math.floor(mx/140)+","+Math.floor(mz/140);if(cells.has(key)||Math.hypot(b[0]-a[0],b[1]-a[1])<20)continue;
-  const[px,pz,dx,dz]=along(q,i,.5,-6.8);if(!free(px,pz))continue;cells.add(key);station(px,pz,Math.atan2(dx,dz))}}
+  const[px,pz,dx,dz]=along(q,i,.5,-8.6);if(!free(px,pz))continue;cells.add(key);station(px,pz,Math.atan2(dx,dz))}}
 const inPoly2=(a,b,q)=>{let c=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const[u,v]=q[i],[d,e]=q[j];if(v>b!==e>b&&a<(d-u)*(b-v)/(e-v)+u)c=!c}return c};
 const lot=[];let lotAt=null;
 function fillLot(){lotAt=[x,z];
- if(!lot.length)for(let n=0;n<14;n++){const g=model("car",[0xf2f2f2,0x1f5fa8,0x222222,0x8d99a6,0xb23a30,0x2e7d5b,0xf2b705][n%7]);const e={k:"car",g,p:[1e9,0],spare:true};lot.push(e);parked.push(e)}
+ if(!lot.length)for(let n=0;n<14;n++){const g=model("car",[0xf2f2f2,0x1f5fa8,0x222222,0x8d99a6,0xb23a30,0x2e7d5b,0xf2b705][n%7]);const e={k:"car",g,p:[1e9,0],spare:true,bay:bay()};e.bay.position.x=1e9;g.position.x=1e9;lot.push(e);parked.push(e)}
  const free=lot.filter(e=>parked.includes(e)&&Math.hypot(e.p[0]-x,e.p[1]-z)>90);if(!free.length)return;
- for(const q of nearby(80)){for(let i=0;i<q.length-1&&free.length;i++){const a=q[i],b=q[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]);
-   for(let k=10;k<l-8&&free.length;k+=13){const[px,pz,dx,dz]=along(q,i,k/l,3);if(Math.hypot(px-x,pz-z)<14||Math.hypot(px-x,pz-z)>70||parked.some(o=>Math.hypot(o.p[0]-px,o.p[1]-pz)<6))continue;const e=free.pop();e.p=[px,pz];e.g.position.set(px,0,pz);e.g.rotation.y=Math.atan2(dx,dz)}}}}
+ for(const s of baySpots(75).sort(()=>Math.random()-.5)){if(!free.length)break;const[px,pz]=s;
+  if(Math.hypot(px-x,pz-z)<14||parked.some(o=>Math.hypot(o.p[0]-px,o.p[1]-pz)<6.5)||Math.hypot(carX-px,carZ-pz)<6.5||ownBays.some(b=>Math.hypot(b.position.x-px,b.position.z-pz)<6.5))continue;
+  const e=free.pop();e.p=[px,pz];bayAt(e.g,s);bayAt(e.bay,s)}}
 const prev=extra;extra=(dt,t)=>{prev(dt,t);
  if(real&&ready&&(!lotAt||Math.hypot(x-lotAt[0],z-lotAt[1])>35))fillLot();
  for(const l of parked)l.g.visible=real;pump.visible=real&&ready;for(const l of lights)l.g.visible=real;
  if(!real){for(const o of traffic)o.g.visible=false;take.style.display=gas.style.display=can.style.display="none";info.textContent="";return}
  if(!ready)setup();if(!center||Math.hypot(x-center[0],z-center[1])>60)signals();
- phase=Math.floor(t/8000)%2;for(const l of lights)l.bulb.material.color.set(phase?0xff1744:0x00c853);
- for(const o of traffic){
-  if((!o.q||Math.hypot(o.g.position.x-x,o.g.position.z-z)>130)&&!spawn(o)){o.g.visible=false;continue}
-  let[px,pz,dx,dz,l]=along(o.q,o.i,o.t,2);
-  const ahead=(a,b,d)=>{const f=(a-px)*dx+(b-pz)*dz;return f>0&&f<d&&Math.abs((a-px)*dz-(b-pz)*dx)<2.2};
-  // עוצרים לפני אנשים, לפני רכב אחר ובאור אדום
-  const stop=ahead(x,z,7)||people.some(p=>p.g.visible&&ahead(p.g.position.x,p.g.position.z,5))||traffic.some(u=>u!==o&&u.g.visible&&ahead(u.g.position.x,u.g.position.z,7))||lights.some(s=>{const d=Math.hypot(s.p[0]-px,s.p[1]-pz);return d>4&&d<8&&(s.p[0]-px)*dx+(s.p[1]-pz)*dz>0&&(Math.abs(dx)>Math.abs(dz)?1:0)===phase});
-  if(!stop){o.t+=o.v*dt/l;if(o.t>=1){o.t=0;if(++o.i>=o.q.length-1){o.q=null;continue}}}
-  o.g.visible=true;o.g.position.set(px,0,pz);o.g.rotation.y=Math.atan2(dx,dz);
- }
+ clockT=(t/1000)%CYCLE;for(const l of lights)for(const h of l.heads)paint(h,h.axis);
+ drive(dt);
+ {const r=mode==="car"&&!inside?redAhead(carX,carZ,Math.sin(head),Math.cos(head),22):null;sign2.style.display=r?"block":"none";if(r)sign2.textContent=r.c==="r"?"🔴 ירוק בעוד "+Math.ceil(r.left)+" שניות":"🟡 עוד מעט אדום"}
+ for(const b of ownBays)b.visible=true;
  const[name,max,use1]=TYPES[type];
  if(mode==="car"){speed=Math.max(-5,Math.min(max,speed));fuel=Math.max(0,fuel-Math.abs(speed)*dt*use1/25);if(use1&&fuel<=0)speed=0;
   if(type!=="car"){me.visible=true;me.position.set(x,type==="kick"?.3:.15,z);me.rotation.y=head}}
@@ -1186,49 +1249,75 @@ function cabin(kind){
  return g;
 }
 function sit(h){const L=h.userData.limbs;for(let i=0;i<2;i++){L[i].rotation.x=-1.5;if(L[i].userData.knee)L[i].userData.knee.rotation.x=1.5}}
-const cabins={taxi:cabin("taxi"),bus:cabin("bus"),tram:cabin("tram")};
+const cabins={taxi:cabin("taxi"),bus:cabin("bus"),tram:cabin("tram")};cabins.train=cabins.tram;
 function shell(kind){ // הרכב כפי שרואים מבחוץ
  if(kind==="taxi"){const t=vehicle("car",0xf2b705);box(.7,.22,.3,0xffffff,0,1.82,-.3,t);return t}
- const v=vehicle(kind==="tram"?"train":"bus",kind==="tram"?0xc62828:0x1f9d55);if(kind==="tram")v.scale.set(1,1,.8);return v}
+ const rail=kind!=="bus",v=vehicle(rail?"train":"bus",kind==="tram"?0xc62828:kind==="train"?0x1a4f9c:0x1f9d55);if(rail)v.scale.set(1,1,.8);return v}
 
 // ===== נסיעה לאורך מסלול =====
 let trip=null;
 function follow(line,d){for(let i=1;i<line.length;i++){const l=dist(line[i-1],line[i]);if(d<=l||i===line.length-1){const k=l?Math.min(1,d/l):0,a=line[i-1],b=line[i];return[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,Math.atan2(b[0]-a[0],b[1]-a[1])]}d-=l}return[line[0][0],line[0][1],0]}
 const len=l=>l.reduce((s,p,i)=>i?s+dist(l[i-1],p):0,0);
 const road=(a,b)=>NAV.ready()&&NAV.path(a,b,"car")||[a,b];
-function endTrip(px,pz){if(!trip)return;cabins[trip.kind].visible=false;if(trip.model)S.remove(trip.model);mode="walk";x=px;z=pz;speed=0;look=0;pitch=0;trip=null;hud.style.display=go.style.display=extraBtn.style.display="none"}
+function endTrip(px,pz){if(!trip)return;tunnel.visible=false;cabins[trip.kind].visible=false;if(trip.model)S.remove(trip.model);mode="walk";x=px;z=pz;speed=0;look=0;pitch=0;trip=null;hud.style.display=go.style.display=extraBtn.style.display="none"}
 
 // ===== תחבורה ציבורית: קווים אמיתיים מהמפה, זמנים של המשחק =====
 let lines=null,loadingT=false;
 async function loadTransit(){
  if(lines||loadingT)return;loadingT=true;
- try{const d=await mapData('[out:json][timeout:90];relation["route"~"^(bus|light_rail|tram)$"](32.055,34.755,32.105,34.815)->.r;.r out geom;node(r.r);out;');
-  const names=new Map();for(const e of d.elements)if(e.type==="node"&&e.tags)names.set(e.id,e.tags["name:he"]||e.tags.name);
-  const out=[];for(const r of d.elements){if(r.type!=="relation")continue;const t=r.tags||{},mem=r.members.filter(m=>m.type==="node"&&m.lat);
-   let st=mem.filter(m=>/^stop/.test(m.role));if(st.length<2)st=mem.filter(m=>/^platform/.test(m.role));if(st.length<2)continue;
-   out.push({ref:t.ref||"?",to:t["to:he"]||t.to||"",kind:t.route==="bus"?"bus":"tram",stops:st.map((m,i)=>({p:NAV.toM(m.lat,m.lon),n:names.get(m.ref)||"תחנה "+(i+1)})),head:90+(r.id%4)*30,off:r.id%97})}
-  lines=out}catch(e){}loadingT=false}
+ const q=(f)=>mapData('[out:json][timeout:90];relation'+f+'->.r;.r out geom;node(r.r);out;');
+ const got=await Promise.allSettled([q('["route"="bus"](32.055,34.755,32.105,34.815)'),q('["route"~"^(light_rail|tram|train)$"](32.0,34.74,32.13,34.9)')]);
+ const names=new Map(),out=[];
+ for(const g of got)if(g.status==="fulfilled")for(const e of g.value.elements)if(e.type==="node"&&e.tags)names.set(e.id,e.tags["name:he"]||e.tags.name);
+ for(const g of got)if(g.status==="fulfilled")for(const r of g.value.elements){if(r.type!=="relation")continue;const t=r.tags||{},mem=r.members.filter(m=>m.type==="node"&&m.lat);
+  let st=mem.filter(m=>/^stop/.test(m.role));if(st.length<2)st=mem.filter(m=>/^platform/.test(m.role));if(st.length<2)continue;
+  const kind=t.route==="bus"?"bus":t.route==="train"?"train":"tram";
+  out.push({ref:t.ref||"",to:t["to:he"]||t.to||"",kind,stops:st.map((m,i)=>({p:NAV.toM(m.lat,m.lon),n:names.get(m.ref)||"תחנה "+(i+1)})),head:kind==="train"?150+(r.id%4)*30:kind==="tram"?60+(r.id%3)*20:90+(r.id%4)*30,off:r.id%97})}
+ if(out.length)lines=out;
+ missing=got[1].status!=="fulfilled"?"קווי הרכבת לא נטענו, מוצגים אוטובוסים בלבד. נסה שוב אחר כך":got[0].status!=="fulfilled"?"קווי האוטובוס לא נטענו, מוצגות רכבות בלבד. נסה שוב אחר כך":"";
+ if(missing&&lines)lines.partial=true;
+ loadingT=false}
+let missing="";
 const now=()=>performance.now()/1000;
 const eta=(L,i)=>L.head-((now()+L.off+L.head*50-i*25)%L.head);
+const SPEED={bus:11,tram:14,train:28};
+const lineName=L=>L.kind==="train"?"רכבת ישראל"+(L.ref?" "+L.ref:""):(L.kind==="tram"?"רכבת קלה ":"קו ")+L.ref;
+const icon={bus:"🚌",tram:"🚈",train:"🚆"};
+const hop=(L,k)=>dist(L.stops[k].p,L.stops[k+1].p)*1.1/SPEED[L.kind]+5;
+// מסלול מהיר ביותר, עם עד שתי החלפות
+function route(a,b,skip,railOnly){
+ const cell=p=>Math.floor(p[0]/300)+","+Math.floor(p[1]/300),grid=new Map(),use_=L=>!skip.has(L)&&(!railOnly||L.kind!=="bus");
+ for(const L of lines)if(use_(L))L.stops.forEach((st,i)=>{const k=cell(st.p);(grid.get(k)||grid.set(k,[]).get(k)).push([L,i])});
+ const near=(p,r)=>{const out=[],cx=Math.floor(p[0]/300),cz=Math.floor(p[1]/300),n=Math.ceil(r/300);for(let u=cx-n;u<=cx+n;u++)for(let v=cz-n;v<=cz+n;v++)for(const[L,i]of grid.get(u+","+v)||[]){const d=dist(L.stops[i].p,p);if(d<r)out.push([L,i,d])}return out};
+ const heap=[],push=n=>{let i=heap.push(n)-1;while(i){const q=(i-1)>>1;if(heap[q].t<=n.t)break;heap[i]=heap[q];i=q}heap[i]=n};
+ const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){let i=0;for(;;){let c=i*2+1;if(c>=heap.length)break;if(c+1<heap.length&&heap[c+1].t<heap[c].t)c++;if(heap[c].t>=last.t)break;heap[i]=heap[c];i=c}heap[i]=last}return top};
+ const id=new Map(lines.map((L,i)=>[L,i])),done=new Set();
+ for(const[L,i,d]of near(a,1200))push({t:d/1.3+60,L,i,from:i,legs:1,prev:null,walk:d,moved:false});
+ let best=null;
+ while(heap.length){const n=pop();if(best&&n.t>=best.t)break;const key=id.get(n.L)*10000+n.i*8+n.legs*2+(n.moved?1:0);if(done.has(key))continue;done.add(key);
+  if(n.moved){const d=dist(n.L.stops[n.i].p,b);if(d<1200){const t=n.t+d/1.3;if(!best||t<best.t)best={t,n}}
+   if(n.legs<3)for(const[M,j,w]of near(n.L.stops[n.i].p,300))if(M!==n.L&&!(M.ref===n.L.ref&&M.kind===n.L.kind))push({t:n.t+w/1.3+(M.kind==="train"?180:90),L:M,i:j,from:j,legs:n.legs+1,prev:n,walk:n.walk,moved:false})}
+  if(n.i+1<n.L.stops.length)push({...n,t:n.t+hop(n.L,n.i),i:n.i+1,moved:true})}
+ if(!best)return null;const legs=[];for(let n=best.n;n;n=n.prev)legs.unshift({L:n.L,i:n.from,j:n.i});
+ return{t:best.t,legs,walk:best.n.walk}}
 function plans(a,b){
- const near=(L,p,max)=>L.stops.map((s,i)=>[i,dist(s.p,p)]).filter(v=>v[1]<max),out=[];
- const rideT=(L,i,j)=>{let m=0;for(let k=i;k<j;k++)m+=dist(L.stops[k].p,L.stops[k+1].p);return m*1.25/11+(j-i)*5};
- for(const L of lines){let best=null;for(const[i,d1]of near(L,a,900))for(const[j,d2]of near(L,b,900))if(j>i){const t=(d1+d2)/1.3+rideT(L,i,j);if(!best||t<best.t)best={t,legs:[{L,i,j}],walk:d1}}if(best)out.push(best)}
- if(!out.length){const A=lines.filter(L=>near(L,a,700).length),B=lines.filter(L=>near(L,b,700).length);
-  for(const L of A.slice(0,25))for(const M of B.slice(0,25)){if(L===M)continue;const i=near(L,a,700).sort((p,q)=>p[1]-q[1])[0],j=near(M,b,700).sort((p,q)=>p[1]-q[1])[0];let hit=null;
-   for(let k=i[0]+1;k<L.stops.length&&!hit;k++)for(let m=0;m<j[0];m++)if(dist(L.stops[k].p,M.stops[m].p)<220){hit=[k,m];break}
-   if(hit)out.push({t:(i[1]+j[1])/1.3+rideT(L,i[0],hit[0])+rideT(M,hit[1],j[0])+90,legs:[{L,i:i[0],j:hit[0]},{L:M,i:hit[1],j:j[0]}],walk:i[1]})}}
- const seen=new Set();return out.sort((p,q)=>p.t-q.t).filter(o=>{const k=o.legs.map(l=>l.L.ref).join();if(seen.has(k))return false;seen.add(k);return true}).slice(0,4)
-}
+ const out=[],seen=new Set(),add=o=>{if(!o)return;const k=o.legs.map(l=>lineName(l.L)).join();if(!seen.has(k)){seen.add(k);out.push(o)}};
+ const skip=new Set();
+ for(let n=0;n<3;n++){const o=route(a,b,skip,false);if(!o)break;add(o);
+  const ref=o.legs[0].L;for(const L of lines)if(L.ref===ref.ref&&L.kind===ref.kind)skip.add(L)}
+ add(route(a,b,new Set(),true)); // אפשרות ברכבות בלבד
+ return out.sort((p,q)=>p.t-q.t)}
 function startTransit(plan,dest){endTrip(x,z);const leg=plan.legs[0];trip={type:"transit",kind:leg.L.kind,plan,n:0,dest,state:"walk"};NAV.start(null,leg.L.stops[leg.i].p)}
 window.TRANSIT={lines:()=>lines,async show(a,b,box){
  box.hidden=false;box.textContent="טוען קווים...";
  if(!NAV.ready()){box.textContent="המפה עדיין נטענת, נסה שוב בעוד רגע";return NAV.loadCity()}
+ if(lines&&lines.partial)lines=null;
  await loadTransit();while(loadingT)await new Promise(r=>setTimeout(r,500));box.textContent="";
  if(!lines){box.textContent="לא הצלחתי לטעון את קווי התחבורה";return}
- const found=plans(a||NAV.me(),b);if(!found.length){box.textContent="לא נמצא קו מתאים ליעד הזה. נסה מונית או הליכה";return}
- for(const o of found){const l=o.legs[0],btn=el("button",(o.legs.length>1?"קו "+l.L.ref+" ואז קו "+o.legs[1].L.ref:"קו "+l.L.ref)+" | "+Math.ceil(o.t/60)+" דק׳",box);
-  el("div","לתחנה "+l.L.stops[l.i].n+": "+Math.round(o.walk)+" מ׳ | מגיע בעוד "+mmss(eta(l.L,l.i))+" | "+(l.j-l.i)+" תחנות עד "+l.L.stops[l.j].n,box);
+ if(missing)el("div",missing,box);
+ const found=plans(a||NAV.me(),b);if(!found.length){el("div","לא נמצא מסלול ליעד הזה. נסה מונית או הליכה",box);return}
+ for(const o of found){const l=o.legs[0],btn=el("button",o.legs.map(g=>icon[g.L.kind]+" "+lineName(g.L)).join(" ← ")+" | "+Math.ceil(o.t/60)+" דק׳",box);
+  o.legs.forEach((g,n)=>el("div",(n?"החלפה: ":"")+"עולים ב"+g.L.stops[g.i].n+(n?"":" ("+Math.round(o.walk)+" מ׳, מגיע בעוד "+mmss(eta(g.L,g.i))+")")+" | "+(g.j-g.i)+" תחנות | יורדים ב"+g.L.stops[g.j].n,box));
   btn.onclick=()=>{startTransit(o,b);$("close").onclick()}}
 }};
 
@@ -1267,10 +1356,10 @@ const rooms={
  hair:room("מספרה",-1700,0xcfc6b8,(r,put,cx)=>{for(const px of[-4,0,4]){put(1,.7,1,0x8e1b1b,px,-4);put(1,1.1,.2,0x8e1b1b,px,-3.5,1.1);put(1.8,2,.08,0xbfe3f5,px,-7.8,1.9);put(1.8,.1,.5,0x6d4c41,px,-7.5,.9)}r.spots=[[0,-2.6,"להסתפר",hairMenu]]}),
  clothes:room("חנות בגדים",-1900,0xd9d2c3,(r,put,cx)=>{for(const px of[-5,0,5]){put(2.8,.08,.08,0x999999,px,-3,1.7);for(const s of[-1.3,1.3])put(.08,1.7,.08,0x999999,px+s,-3,.85,true);for(let i=0;i<7;i++)put(.22,1,.6,colors[(i+px+7)%7][1],px-1.1+i*.36,-3,1.15);r.solid.push([cx+px,-3,1.4,.4])}
   put(3,1,.9,0x6d4c41,4,3);put(1.6,2.4,.1,0xbfe3f5,-7.7,0,1.3);r.spots=[[0,-1.6,"למדוד ולקנות",clothesMenu]]}),
- home:room("הבית שלי",-2100,0x9c7a54,(r,put,cx)=>{put(2.2,.6,3,0xf5f5f5,-5.5,-5);put(2.2,.3,.8,0x90caf9,-5.5,-6,.75);put(3,2.6,.8,0x6d4c41,4,-7.2);put(2.4,.1,1.4,0x8a5a2b,0,0,.9);for(const s of[-1,1])put(.1,.9,1.2,0x8a5a2b,s,0);put(3.2,.7,1.2,0x2e7d8a,5,3);put(1.6,1.2,.06,0x9fdcf5,-7.8,0,2);
-  r.spots=[[-4,-4,"לישון עד הבוקר",()=>{hour=7;say("בוקר טוב!")}],[4,-5.6,"ארון בגדים",clothesMenu]]})};
+ home:room("הבית שלי",-2100,0x9c7a54,()=>{})};
 const kindOf=t=>t==="fitness_centre"?"gym":t==="hairdresser"||t==="barber"?"hair":t==="clothes"?"clothes":null;
 const marks=[];let markAt=null,homeAt=null;
+window.LIFE={rooms,marks,choose:(...a)=>choose(...a),say:(...a)=>say(...a),wear:o=>wear(o)};
 function outside(p){ // מזיז נקודה שבתוך בניין אל החזית שלו
  const q=polys.find(q=>!q.noDoor&&inP(p[0],p[1],q));if(!q)return p;let best,bd=1e9;
  for(let i=1;i<q.length;i++){const[a,b]=q[i-1],[c,d]=q[i],u=c-a,v=d-b,k=Math.max(0,Math.min(1,((p[0]-a)*u+(p[1]-b)*v)/(u*u+v*v||1))),e=[a+u*k,b+v*k],m=dist(e,p);if(m<bd){bd=m;const l=Math.hypot(u,v)||1;let nx=-v/l,nz=u/l;if(inP(e[0]+nx,e[1]+nz,q)){nx=-nx;nz=-nz}best=[e[0]+nx*1.4,e[1]+nz*1.4]}}return best}
@@ -1319,7 +1408,7 @@ const prev=extra;extra=(dt,t)=>{prev(dt,t);
    if(inCar){const a=head+look,[sx,sz]=[carX+.42*Math.cos(head)-.35*Math.sin(head),carZ-.42*Math.sin(head)-.35*Math.cos(head)];C.position.set(sx,1.5,sz);C.lookAt(sx+Math.sin(a)*8,1.25+pitch*5,sz+Math.cos(a)*8)}}
   dash.visible=mode==="car"&&inCar;for(const m of glassOf())m.visible=!dash.visible;
   if(mode==="walk"&&!inside){const m=marks.find(m=>dist(m.p,[x,z])<2.6);if(m){label="כניסה: "+m.name;act2=()=>{const r=rooms[m.kind];r.x=x;r.z=z;inside=r;x=r.cx;z=5;head=Math.PI;look=0;pitch=0}}}
-  if(inside&&inside.spots){const s=inside.spots.find(s=>Math.hypot(x-inside.cx-s[0],z-s[1])<2.6);if(s){label=s[2];act2=s[3]}}
+  if(inside&&inside.spots){const d=s=>Math.hypot(x-inside.cx-s[0],z-s[1]),s=inside.spots.filter(s=>d(s)<2).sort((a,b)=>d(a)-d(b))[0];if(s){label=s[2];act2=s[3]}}
   for(const m of marks)m.g.visible=true}
  else if(trip.type==="taxi"){const T=trip;
   if(T.state==="coming"){T.left-=dt;const p=follow(T.line,len(T.line)*Math.min(1,1-T.left/T.total));T.model.position.set(p[0],0,p[1]);T.model.rotation.y=p[2];
@@ -1331,26 +1420,30 @@ const prev=extra;extra=(dt,t)=>{prev(dt,t);
    extraBtn.style.display="block";extraBtn.textContent=T.fast?"מהירות רגילה":"האצת הנסיעה";extraBtn.onclick=()=>T.fast=!T.fast;
    if(T.d>=total){label="יציאה מהמונית";act2=()=>{endTrip(p[0]+Math.cos(p[2])*2,p[1]-Math.sin(p[2])*2);NAV.stop();say("הגעת ליעד")}}}
   hideUse()}
- else{const T=trip,leg=T.plan.legs[T.n],L=leg.L,on=L.stops[leg.i],off=L.stops[leg.j],name=(L.kind==="tram"?"רכבת קלה ":"קו ")+L.ref;
+ else{const T=trip,leg=T.plan.legs[T.n],L=leg.L,on=L.stops[leg.i],off=L.stops[leg.j],name=lineName(L);
   if(T.state!=="ride"){const sp=W(on.p),d=dist(sp,[x,z]),left=eta(L,leg.i);
    if(!T.model){T.model=shell(L.kind);T.model.visible=false}
    const here=left>L.head-14||T.hold>0;if(left>L.head-14)T.hold=1;T.hold-=dt;
    const nx=L.stops[leg.i+1].p,a=Math.atan2(nx[0]-on.p[0],nx[1]-on.p[1]),back=here?0:left<10?left*9:999;T.model.visible=back<200;T.model.position.set(sp[0]-Math.sin(a)*back+Math.cos(a)*1.6,0,sp[1]-Math.cos(a)*back-Math.sin(a)*1.6);T.model.rotation.y=a;
-   hud.textContent="🚌 "+name+" מתחנת "+on.n+"\n"+(d>14?"לתחנה: "+Math.round(d)+" מ׳ | ":"")+(here?"הקו בתחנה!":"מגיע בעוד "+mmss(left));
+   hud.textContent=icon[L.kind]+" "+name+" מתחנת "+on.n+"\n"+(d>14?"לתחנה: "+Math.round(d)+" מ׳ | ":"")+(here?"הקו בתחנה!":"מגיע בעוד "+mmss(left));
    extraBtn.style.display="block";extraBtn.textContent="ביטול";extraBtn.onclick=()=>{endTrip(x,z);NAV.stop()};
-   if(d<14&&here&&mode==="walk"){label="עלייה ל"+name;act2=()=>{NAV.stop();let line=[];T.marks=[];for(let k=leg.i;k<leg.j;k++){line=line.concat(road(L.stops[k].p,L.stops[k+1].p));T.marks.push(len(line.map(W)))}T.line=line.map(W);S.remove(T.model);T.model=null;T.d=0;T.next=0;T.wait=0;T.state="ride";T.kind=L.kind;mode="seat";look=0;pitch=0}}}
+   if(d<14&&here&&mode==="walk"){label="עלייה ל"+name;act2=()=>{NAV.stop();let line=[];T.marks=[];for(let k=leg.i;k<leg.j;k++){line=line.concat(L.kind==="bus"?road(L.stops[k].p,L.stops[k+1].p):[L.stops[k].p,L.stops[k+1].p]);T.marks.push(len(line.map(W)))}T.line=line.map(W);S.remove(T.model);T.model=null;T.d=0;T.next=0;T.wait=0;T.state="ride";T.kind=L.kind;mode="seat";look=0;pitch=0}}}
   else{const total=len(T.line);
-   if(T.wait>0)T.wait-=dt;else{T.d=Math.min(total,T.d+10*(T.fast?4:1)*dt);if(T.d>=T.marks[T.next]&&T.next<T.marks.length-1){T.d=T.marks[T.next++];T.wait=4}}
-   const p=follow(T.line,T.d),left=leg.j-leg.i-T.next,done=T.d>=total;ridden(T,p,[.95,1.55,-1.2]);
-   hud.textContent=name+(L.to?" לכיוון "+L.to:"")+"\n"+(done?"הגעת! לרדת כאן: "+off.n:"התחנה הבאה: "+L.stops[leg.i+T.next+1].n+"\nעוד "+left+" תחנות, "+mmss((total-T.d)/10+(left-1)*4)+" | לרדת ב"+off.n);
+   if(T.wait>0)T.wait-=dt;else{T.d=Math.min(total,T.d+SPEED[L.kind]*(T.fast?4:1)*dt);if(T.d>=T.marks[T.next]&&T.next<T.marks.length-1){T.d=T.marks[T.next++];T.wait=4}}
+   const p=follow(T.line,T.d),left=leg.j-leg.i-T.next,done=T.d>=total;ridden(T,p,[0,1.95,-2.6]);
+   hud.textContent=name+(L.to?" לכיוון "+L.to:"")+"\n"+(done?"הגעת! לרדת כאן: "+off.n:"התחנה הבאה: "+L.stops[leg.i+T.next+1].n+"\nעוד "+left+" תחנות, "+mmss((total-T.d)/SPEED[L.kind]+(left-1)*4)+" | לרדת ב"+off.n);
    extraBtn.style.display="block";extraBtn.textContent=T.fast?"מהירות רגילה":"האצת הנסיעה";extraBtn.onclick=()=>T.fast=!T.fast;
-   if(done){label="ירידה מה"+(L.kind==="tram"?"רכבת":"אוטובוס");act2=()=>{const px=p[0]+Math.cos(p[2])*3,pz=p[1]-Math.sin(p[2])*3;cabins[T.kind].visible=false;mode="walk";x=px;z=pz;look=0;hud.style.display="none";
+   if(done){label="ירידה מה"+(L.kind==="bus"?"אוטובוס":"רכבת");act2=()=>{const px=p[0]+Math.cos(p[2])*3,pz=p[1]-Math.sin(p[2])*3;cabins[T.kind].visible=false;tunnel.visible=false;mode="walk";x=px;z=pz;look=0;hud.style.display="none";
      if(T.n+1<T.plan.legs.length){T.n++;T.state="walk";T.hold=0;const m=T.plan.legs[T.n];NAV.start(null,m.L.stops[m.i].p)}else{const d=T.dest;trip=null;NAV.start(null,d)}}}}
   hideUse()}
  hud.style.display=trip?"block":"none";
  if(label){go.style.display="block";go.textContent=label;go.onclick=act2}
 };
-function ridden(T,p,seat){ // יושבים בפנים ורואים את הרחוב חולף
+const tunnel=new THREE.Group();tunnel.visible=false;S.add(tunnel);
+{const w=new THREE.MeshBasicMaterial({color:0x14161a,side:THREE.BackSide,fog:false}),lamp=new THREE.MeshBasicMaterial({color:0xffe9a8});
+ tunnel.add(new THREE.Mesh(new THREE.BoxGeometry(5,5,90),w));for(let k=-40;k<=40;k+=8)for(const a of[-2.45,2.45]){const m=new THREE.Mesh(new THREE.BoxGeometry(.05,.15,1.2),lamp);m.position.set(a,-.4,k);tunnel.add(m)}}
+const inPoly2=(a,b,q)=>{let c=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const[u,v]=q[i],[d,e]=q[j];if(v>b!==e>b&&a<(d-u)*(b-v)/(e-v)+u)c=!c}return c};
+function ridden(T,p,seat){const under=T.type==="transit"&&T.kind!=="bus"&&[[0,0],[1.7,0],[-1.7,0],[0,5],[0,-4]].some(([u,f])=>{const a=p[0]+Math.cos(p[2])*u+Math.sin(p[2])*f,b=p[1]-Math.sin(p[2])*u+Math.cos(p[2])*f;return polys.some(q=>!q.noDoor&&inPoly2(a,b,q))});tunnel.visible=under;if(under){tunnel.position.set(p[0],2.4,p[1]);tunnel.rotation.y=p[2]} // יושבים בפנים ורואים את הרחוב חולף
  x=p[0];z=p[1];head=p[2];speed=0;const c=cabins[T.kind];c.visible=true;c.position.set(x,0,z);c.rotation.y=head;
  const cs=Math.cos(head),sn=Math.sin(head),sx=x+seat[0]*cs+seat[2]*sn,sz=z-seat[0]*sn+seat[2]*cs,a=head+look;
  C.position.set(sx,seat[1],sz);C.lookAt(sx+Math.sin(a)*8,seat[1]-.25+pitch*5,sz+Math.cos(a)*8)}
@@ -1427,7 +1520,7 @@ function shelter(st){
  for(const q of streets)for(let i=1;i<q.length;i++){const a=q[i-1],b=q[i],u=b[0]-a[0],v=b[1]-a[1],k=Math.max(0,Math.min(1,((px-a[0])*u+(pz-a[1])*v)/(u*u+v*v||1))),e=[a[0]+u*k,a[1]+v*k],d=Math.hypot(px-e[0],pz-e[1]);if(d<bd){bd=d;const l=Math.hypot(u,v)||1;best={e,fx:u/l,fz:v/l}}}
  if(!best||bd>25)return null;
  const side=((px-best.e[0])*-best.fz+(pz-best.e[1])*best.fx)<0?-1:1,nx=-best.fz*side,nz=best.fx*side; // מהכביש אל המדרכה
- const off=Math.max(5.8,bd);px=best.e[0]+nx*off;pz=best.e[1]+nz*off;
+ const off=Math.max(7.6,bd);px=best.e[0]+nx*off;pz=best.e[1]+nz*off;
  const g=new THREE.Group();g.position.set(px,0,pz);g.rotation.y=Math.atan2(-nx,-nz);S.add(g); // הפתח פונה לכביש
  box(4,.14,1.9,green,0,2.75,0,g);box(4.1,.08,2,0xfdd835,0,2.66,0,g);box(3.8,1.9,.06,glass,0,1.45,-.85,g);
  for(const a of[-1.9,1.9]){box(.1,2.7,.1,0x44484d,a,1.35,-.85,g);box(.06,1.9,1,glass,a,1.45,-.35,g)}
@@ -1541,7 +1634,167 @@ function screen(){
  el("div","עוצמה",app);const r=el("input","",app,"width:100%");r.type="range";r.min=0;r.max=1;r.step=.05;r.value=cfg.vol;r.oninput=()=>{cfg.vol=+r.value;save();start();level()};
 }
 const b=el("button","מוזיקה",home);b.id="musicapp";b.dataset.i="🎵";b.onclick=screen;
-window.MUSIC={TUNES,state:()=>({on:cfg.on,ctx:ac&&ac.state,tune:cur,notes:count})};
+window.MUSIC={TUNES,play:i=>{cfg.pick=i;cfg.on=true;save();start();level()},stop:()=>{cfg.on=false;save();level()},state:()=>({on:cfg.on,ctx:ac&&ac.state,tune:cur,notes:count})};
+})();
+</script>
+<script>
+(function(){
+// ===== הבית שלי: משלוחים, ארונות, אוכל, שינה, ישיבה, משחקים =====
+const {rooms,choose,say,wear}=window.LIFE,H=rooms.home,CX=H.cx;
+const el=(tag,text,parent,css)=>{const d=document.createElement(tag);d.textContent=text||"";if(css)d.style.cssText=css;(parent||document.body).appendChild(d);return d};
+
+const FOOD={bread:["לחם",0,"🍞"],pasta:["פסטה",0,"🍝"],sauce:["רוטב עגבניות",0,"🥫"],flour:["קמח",0,"🌾"],rice:["אורז",0,"🍚"],eggs:["ביצים",1,"🥚"],veg:["ירקות",1,"🥕"],cheese:["גבינה",1,"🧀"],milk:["חלב",1,"🥛"],chicken:["עוף",1,"🍗"]};
+const RECIPES=[["חביתה וסלט",{eggs:2,veg:1},45],["כריך גבינה",{bread:1,cheese:1},30],["פסטה ברוטב",{pasta:1,sauce:1},50],["מרק ירקות",{veg:2},35],["עוף עם אורז",{chicken:1,rice:1},70],["פנקייקים",{flour:1,eggs:1,milk:1},45]];
+// [מזהה, שם, מחיר, סוג, תוכן]
+const SHOP=[
+ ["rug","שטיח לסלון",60,"deco"],["plant","עציץ גדול",30,"deco"],["pic","תמונת נוף",30,"deco"],["lamp","מנורה עומדת",60,"deco"],["clock","שעון קיר",30,"deco"],["books","ארון ספרים",120,"deco"],["candle","פמוטים",90,"deco"],["fish","אקווריום",120,"deco"],["chair","כורסה",90,"deco"],["desk","שולחן כתיבה",120,"deco"],["train","רכבת צעצוע",150,"deco"],
+ ["puzzle","משחק פאזל 15",60,"game"],
+ ["g1","לחם (4 כיכרות)",30,"food",{bread:4}],["g2","ביצים (12)",30,"food",{eggs:12}],["g3","ירקות (6)",30,"food",{veg:6}],["g4","גבינה וחלב",30,"food",{cheese:3,milk:3}],["g5","פסטה ורוטב",30,"food",{pasta:3,sauce:3}],["g6","קמח ואורז",30,"food",{flour:3,rice:3}],["g7","עוף (3)",60,"food",{chicken:3}],
+ ["m1","מגש פיצה",60,"meal",60],["m2","מנת פלאפל",30,"meal",40],["m3","ארוחה חמה",90,"meal",80]];
+const item=id=>SHOP.find(s=>s[0]===id);
+
+let st={energy:100,food:80,owned:[],orders:[],loose:{},fridge:{eggs:2,veg:2},pantry:{bread:2},table:[],best:0};
+try{Object.assign(st,JSON.parse(localStorage.getItem("tal_home")||"{}"))}catch(e){}
+const save=()=>{try{localStorage.setItem("tal_home",JSON.stringify(st))}catch(e){}};
+let paying=false;
+async function pay(price){if(paying)return false;if(cash<price){say("אין מספיק כסף. אפשר להרוויח באפליקציית עבודות");return false}paying=true;let ok=true;for(let i=0;i<price/30&&ok;i++)ok=await act("food");paying=false;return ok}
+
+// ---------- בניית הבית ----------
+const add=(w,h,d,c,px,py,pz,g)=>box(w,h,d,c,(g?0:CX)+px,py,pz,g);
+const solid=(px,pz,w,d)=>H.solid.push([CX+px,pz,w/2,d/2]);
+// חדר שינה
+add(2.4,.4,3.4,0x6d4c41,-5.8,.2,-5);add(2.2,.25,3.2,0xf7f7f7,-5.8,.52,-5);add(2.2,.1,2.1,0x3f6fb5,-5.8,.68,-4.4);add(1.4,.2,.6,0xffffff,-5.8,.74,-6.2);add(2.4,1.3,.15,0x6d4c41,-5.8,.65,-6.75);solid(-5.8,-5,2.4,3.4);
+add(2.6,3,.9,0x8a5a2b,-2.4,1.5,-7.3);for(const s of[-.65,.65]){add(1.22,2.8,.05,0xa9743f,-2.4+s,1.5,-6.83);add(.08,.3,.08,0xffd54f,-2.4+s*.15,1.5,-6.78)}solid(-2.4,-7.3,2.6,.9);
+// מטבח
+add(1.3,2.4,.9,0xd7a86e,1.2,1.2,-7.3);add(.06,2.2,.03,0x6d4c41,1.2,1.2,-6.83);solid(1.2,-7.3,1.3,.9);
+add(3.6,.95,1,0xf1f1f1,3.9,.48,-7.25);add(3.7,.08,1.05,0x37474f,3.9,.99,-7.25);for(const k of[0,1])for(const j of[0,1])part(tube,0x111111,.18,.04,.18,CX+4.5+k*.5,1.05,-7.45+j*.4);add(.8,.06,.6,0x90a4ae,2.8,1.04,-7.25);add(3.6,1,.5,0xd7a86e,3.9,2.55,-7.55);solid(3.9,-7.25,3.6,1);
+add(1.2,2.6,1.1,0xeceff1,6.9,1.3,-7.2);add(.06,.7,.06,0x555b66,6.45,1.7,-6.62);add(1.2,.04,.03,0x90a4ae,6.9,1.6,-6.64);solid(6.9,-7.2,1.2,1.1);
+add(2.4,.1,1.4,0x8a5a2b,4.6,.9,-3);for(const a of[-1,1])for(const b of[-.5,.5])add(.1,.9,.1,0x8a5a2b,4.6+a,.45,-3+b);for(const a of[-1.7,1.7]){add(.6,.08,.6,0x6d4c41,4.6+a,.55,-3);add(.08,.9,.6,0x6d4c41,4.6+a*1.17,1,-3);add(.4,.5,.4,0x4e342e,4.6+a,.28,-3)}solid(4.6,-3,2.4,1.4);
+// סלון: ספה ורדיו
+add(1.2,.5,3.4,0x2e7d8a,6.3,.4,2.5);add(.35,1,3.4,0x276a75,6.95,.95,2.5);for(const s of[-1.75,1.75])add(1.3,.8,.3,0x276a75,6.4,.6,2.5+s);solid(6.5,2.5,1.4,3.6);
+add(.8,.7,1.4,0x6d4c41,7.4,.35,5.8);add(.4,.45,.9,0x222831,7.4,.95,5.8);for(const s of[-.25,.25])part(ball,0x90a4ae,.14,.14,.04,CX+7.17,.95,5.8+s).rotation.y=Math.PI/2;add(.03,.6,.03,0xcccccc,7.45,1.45,6.1);solid(7.4,5.8,.8,1.4);
+// פינת משחקים
+add(1.8,.1,1.8,0x2e7d32,-4.8,.8,3);add(.2,.8,.2,0x5d4037,-4.8,.4,3);for(const a of[-1.5,1.5]){add(.6,.1,.6,0x8a5a2b,-4.8+a,.5,3);add(.4,.45,.4,0x5d4037,-4.8+a,.22,3)}solid(-4.8,3,1.8,1.8);
+for(const k of[-4,0,4])add(.1,1.4,2.2,0x9fdcf5,-7.83,2,k);
+
+// ---------- רהיטים שקונים ----------
+const made={};let toy=null,fishes=[];
+function furnish(id){if(made[id])return;const g=new THREE.Group();g.position.x=CX;S.add(g);made[id]=g;const a=(w,h,d,c,px,py,pz)=>add(w,h,d,c,px,py,pz,g),p=(geo,c,w,h,d,px,py,pz)=>part(geo,c,w,h,d,px,py,pz,g);
+ if(id==="rug"){a(3.6,.03,4,0x8e2430,3.6,.03,2.5);a(3,.035,3.4,0xd9a441,3.6,.035,2.5);a(2.4,.04,2.8,0x8e2430,3.6,.04,2.5)}
+ else if(id==="plant"){p(tube,0xb5651d,.45,.7,.45,-7.2,.35,6.6);for(const[u,v,w]of[[0,1.2,0],[.3,1.5,.1],[-.3,1.4,-.1],[0,1.8,0]])p(ball,0x2e7d32,.42,.42,.42,-7.2+u,v,6.6+w);solid(-7.2,6.6,.9,.9)}
+ else if(id==="pic"){a(.08,1.4,2,0x5d4037,7.83,2.4,2.5);a(.09,1.2,1.8,0x87ceeb,7.82,2.4,2.5);a(.1,.5,1.8,0x43a047,7.81,2.05,2.5);p(ball,0xffd54f,.06,.18,.18,7.76,2.75,2)}
+ else if(id==="lamp"){p(tube,0x333333,.3,.08,.3,7.2,.04,-.3);p(tube,0x333333,.04,2,.04,7.2,1,-.3);p(tube,new THREE.MeshBasicMaterial({color:0xffe9a8}),.4,.45,.4,7.2,2.1,-.3);solid(7.2,-.3,.6,.6)}
+ else if(id==="clock"){a(.08,.9,.9,0x5d4037,-7.83,3,-2);a(.09,.75,.75,0xffffff,-7.81,3,-2);a(.1,.3,.05,0x111111,-7.79,3.13,-2);a(.1,.05,.24,0x111111,-7.79,3,-1.9)}
+ else if(id==="books"){a(.7,3,2.6,0x5d4037,-7.5,1.5,-1.4);const col=[0x7b1f24,0x1a3a6b,0x3e2723,0x1b5e20];for(let r=0;r<4;r++)for(let k=0;k<9;k++)a(.2,.55,.22,col[(k+r)%4],-7.15,.4+r*.7,-2.5+k*.27);solid(-7.5,-1.4,.7,2.6)}
+ else if(id==="candle"){a(.7,.08,.35,0xcfd8dc,4.6,.99,-3);for(const s of[-.2,.2]){p(tube,0xcfd8dc,.04,.35,.04,4.6+s,1.2,-3);p(tube,0xffffff,.03,.2,.03,4.6+s,1.45,-3);p(ball,new THREE.MeshBasicMaterial({color:0xffb300}),.035,.07,.035,4.6+s,1.6,-3)}}
+ else if(id==="fish"){a(.9,.9,2,0x37474f,-7.3,.45,6-9.2+8.4);const w=new THREE.MeshStandardMaterial({color:0x4fc3f7,transparent:true,opacity:.45,depthWrite:false});a(.8,.9,1.9,w,-7.3,1.35,5.2);fishes=[0,1,2].map(i=>a(.12,.16,.34,[0xff6f00,0xffd600,0xe53935][i],-7.3,1.15+i*.2,5.2));solid(-7.3,5.2,.9,2)}
+ else if(id==="chair"){a(1.3,.5,1.3,0x8d5524,2.2,.4,6);a(1.3,1,.3,0x7a461d,2.2,1,6.6);for(const s of[-.75,.75])a(.25,.8,1.3,0x7a461d,2.2+s,.6,6);solid(2.2,6,1.7,1.4)}
+ else if(id==="desk"){a(2.2,.1,1.1,0x8a5a2b,-4.6,.95,7);for(const s of[-1,1])a(.1,.95,1,0x8a5a2b,-4.6+s,.47,7);a(.7,.05,.5,0xffffff,-4.6,1.03,6.9);a(.6,.1,.45,0x1a3a6b,-5.3,1.06,7);solid(-4.6,7,2.2,1.1)}
+ else if(id==="train"){const ring=new THREE.Mesh(new THREE.TorusGeometry(1.2,.05,6,40),new THREE.MeshStandardMaterial({color:0x777777}));ring.rotation.x=Math.PI/2;ring.position.set(-.3,.05,2.6);g.add(ring);
+  toy=[0xe53935,0x1e88e5,0xfdd835].map(c=>{const t=new THREE.Group();g.add(t);add(.22,.22,.42,c,0,.2,0,t);add(.18,.14,.16,0x222222,0,.36,-.08,t);return t})}}
+for(const id of st.owned)furnish(id);
+
+// ---------- קרטונים ----------
+const cartons=new Map();
+function syncBoxes(){const due=st.orders.filter(o=>Date.now()>=o.at);
+ due.forEach((o,i)=>{if(cartons.has(o.n))return;const g=new THREE.Group();g.position.set(CX-2.6+(i%4)*1.1,0,5.6-Math.floor(i/4)*1);S.add(g);
+  add(.9,.7,.8,0xb88a55,0,.35,0,g);add(.18,.01,.82,0xd9c29a,0,.71,0,g);add(.3,.22,.01,0xffffff,.18,.42,.41,g);cartons.set(o.n,g);say("📦 הקרטון הגיע הביתה: "+item(o.id)[1])});
+ for(const[n,g]of cartons)if(!st.orders.some(o=>o.n===n)){S.remove(g);cartons.delete(n)}}
+function openBoxes(){const due=st.orders.filter(o=>Date.now()>=o.at);if(!due.length)return say("אין קרטונים. אפשר להזמין בטלפון, באפליקציית חנות");
+ let food=false;for(const o of due){const[id,,,kind,x_]=item(o.id);if(kind==="food"){food=true;for(const k in x_)st.loose[k]=(st.loose[k]||0)+x_[k]}else if(kind==="meal")st.table.push([item(o.id)[1],x_]);else{if(!st.owned.includes(id))st.owned.push(id);if(kind==="deco")furnish(id)}}
+ st.orders=st.orders.filter(o=>!due.includes(o));save();syncBoxes();say(food?"פתחת! עכשיו לסדר את המצרכים במקרר ובארון המזון":"פתחת את הקרטון!")}
+
+// ---------- ארונות, בישול, אוכל ----------
+const list=o=>Object.keys(o).filter(k=>o[k]>0).map(k=>FOOD[k][2]+" "+FOOD[k][0]+" × "+o[k]).join(" | ")||"ריק";
+function cupboard(cold){const where=cold?"fridge":"pantry",name=cold?"מקרר":"ארון מזון",waiting=Object.keys(st.loose).filter(k=>st.loose[k]>0&&!!FOOD[k][1]===cold);
+ const items=waiting.map(k=>["לסדר: "+FOOD[k][2]+" "+FOOD[k][0]+" × "+st.loose[k],()=>{st[where][k]=(st[where][k]||0)+st.loose[k];st.loose[k]=0;save();cupboard(cold)}]);
+ if(waiting.length>1)items.unshift(["לסדר הכל",()=>{for(const k of waiting){st[where][k]=(st[where][k]||0)+st.loose[k];st.loose[k]=0}save();cupboard(cold)}]);
+ choose(name+": "+list(st[where]),items)}
+let cooking=0,dish=null;
+const have=k=>(FOOD[k][1]?st.fridge:st.pantry)[k]||0;
+function cook(){choose("מה להכין?",RECIPES.map(([n,need,v])=>{const miss=Object.keys(need).filter(k=>have(k)<need[k]);return[n+(miss.length?" (חסר: "+miss.map(k=>FOOD[k][0]).join(", ")+")":" ✓"),()=>{if(cooking>0)return;if(miss.length)return say("חסרים מצרכים. להזמין בחנות ולסדר בארון");for(const k in need)(FOOD[k][1]?st.fridge:st.pantry)[k]-=need[k];save();cooking=5;dish=[n,v];say("מבשל "+n+"...")}]}))}
+function eat(){if(!st.table.length)return say("אין אוכל על השולחן. אפשר לבשל או להזמין");choose("מה לאכול?",st.table.map(([n,v],i)=>[n,()=>{st.table.splice(i,1);st.food=Math.min(100,st.food+v);save();say("בתיאבון! "+n)}]))}
+const plates=[0,1,2].map(i=>{const g=new THREE.Group();g.position.set(CX+3.9+i*.7,0,-3);S.add(g);part(tube,0xffffff,.27,.04,.27,0,.99,0,g);part(ball,[0xd8a048,0x7cb342,0xc0392b][i],.16,.08,.16,0,1.05,0,g);return g});
+
+// ---------- שינה וישיבה ----------
+let pose=null;
+const shade=el("div","",null,"position:fixed;inset:0;z-index:13;background:#000;opacity:0;pointer-events:none;transition:opacity 1s");
+function rest(kind){pose={kind,x,z,t:0};if(kind==="sleep")say("לילה טוב...")}
+function stand(){if(!pose)return;pose=null;me.rotation.x=0;me.position.y=0;walk(me,0,0);shade.style.opacity=0}
+
+// ---------- משחקים ----------
+const game=el("div","",null,"position:fixed;display:none;z-index:27;inset:0;background:#0d1b2af2;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px;overflow:auto");
+function board(title){game.textContent="";game.style.display="flex";el("h3",title,game,"margin:0");const info=el("div","",game),grid=el("div","",game,"display:grid;grid-template-columns:repeat(4,70px);gap:8px;direction:ltr");el("button","סגירה",game,"background:#555").onclick=()=>game.style.display="none";return{info,grid}}
+const tile="width:70px;height:70px;margin:0;font-size:30px;padding:0";
+function memory(){const{info,grid}=board("משחק זיכרון"),icons=["🕯️","🍎","🐟","🌳","⭐","🚗","🍞","🔔"],deck=[...icons,...icons].sort(()=>Math.random()-.5);let open=[],moves=0,found=0;
+ info.textContent="מצא את כל הזוגות";deck.forEach(ic=>{const b=el("button","?",grid,tile);b.onclick=()=>{if(open.length>1||b.textContent!=="?")return;b.textContent=ic;open.push(b);if(open.length<2)return;moves++;
+  if(open[0].textContent===open[1].textContent){open=[];if(++found===8){info.textContent="כל הכבוד! "+moves+" מהלכים";if(!st.best||moves<st.best){st.best=moves;save();info.textContent+=" (שיא חדש)"}}}else setTimeout(()=>{open.forEach(o=>o.textContent="?");open=[]},800)}})}
+function dreidel(){game.textContent="";game.style.display="flex";el("h3","סביבון",game,"margin:0");const big=el("div","?",game,"font-size:110px;line-height:1.2"),info=el("div","לחץ לסובב",game);let spinning=false;
+ el("button","לסובב",game,"background:#00897b").onclick=()=>{if(spinning)return;spinning=true;let n=0;const L=["נ","ג","ה","ש"],id=setInterval(()=>{const k=Math.floor(Math.random()*4);big.textContent=L[k];if(++n>14){clearInterval(id);spinning=false;info.textContent=["נס","גדול","היה","שם"][k]}},90)};
+ el("button","סגירה",game,"background:#555").onclick=()=>game.style.display="none"}
+function puzzle(){const{info,grid}=board("פאזל 15"),a=[...Array(16).keys()];let hole=0;const near=i=>[i%4?i-1:-1,i%4<3?i+1:-1,i-4,i+4].filter(j=>j>=0&&j<16);
+ a.push(a.shift());hole=15;for(let k=0,last=-1;k<120;k++){const o=near(hole).filter(j=>j!==last),j=o[Math.floor(Math.random()*o.length)];a[hole]=a[j];a[j]=0;last=hole;hole=j}
+ const cells=a.map((_,i)=>{const b=el("button","",grid,tile);b.onclick=()=>{if(!near(hole).includes(i))return;a[hole]=a[i];a[i]=0;hole=i;draw()};return b});
+ const draw=()=>{cells.forEach((b,i)=>{b.textContent=a[i]||"";b.style.visibility=a[i]?"visible":"hidden"});info.textContent=a.slice(0,15).every((v,i)=>v===i+1)?"כל הכבוד! פתרת":"סדר את המספרים לפי הסדר"};draw()}
+const play=()=>choose("במה לשחק?",[["משחק זיכרון",memory],["סביבון",dreidel],st.owned.includes("puzzle")?["פאזל 15",puzzle]:["פאזל 15 (לקנות בחנות)",()=>say("אפשר להזמין אותו באפליקציית חנות")]]);
+
+// ---------- רדיו וארון בגדים ----------
+const radio=()=>choose("📻 איזה ערוץ?",[["אוטומטי",()=>MUSIC.play(-1)],...MUSIC.TUNES.map((t,i)=>[t.n,()=>MUSIC.play(i)]),["כיבוי",()=>MUSIC.stop()]]);
+const COL=[["לבן",0xf4f4f4],["תכלת",0xaecbe6],["כחול כהה",0x23395d],["ירוק",0x2f5d46],["אפור",0x8a9099],["שחור",0x17181c],["חום",0x6f4e37]];
+const colors=(t,key)=>choose(t,COL.map(([n,c])=>[n,()=>wear({[key]:c})]));
+const closet=()=>choose("👕 ארון הבגדים",[["חולצה",()=>colors("צבע חולצה","shirt")],["מכנסיים",()=>colors("צבע מכנסיים","pants")],["שרוול ארוך",()=>wear({sleeve:"long"})],["שרוול קצר",()=>wear({sleeve:"short"})],["ז׳קט פתוח",()=>wear({jacket:"open",sleeve:"long"})],["ז׳קט סגור",()=>wear({jacket:"closed",sleeve:"long"})],["בלי ז׳קט",()=>wear({jacket:null})],["כיפה",()=>wear({head:"kippah"})],["כובע שחור",()=>wear({head:"hat"})],["כובע מצחייה",()=>wear({head:"cap"})]]);
+
+H.spots=[
+ [-3.7,-4,"לישון במיטה",()=>pose?stand():rest("sleep")],
+ [-2.4,-5.9,"ארון בגדים",closet],
+ [1.2,-5.9,"ארון מזון",()=>cupboard(false)],
+ [3.9,-5.9,"לבשל",cook],
+ [6.7,-5.7,"מקרר",()=>cupboard(true)],
+ [4.6,-1.4,"לאכול",eat],
+ [4.9,2.5,"לשבת על הספה",()=>pose?stand():rest("sofa")],
+ [6.1,5.6,"רדיו",radio],
+ [-4.8,4.9,"לשחק",play],
+ [-1.6,4.6,"לפתוח קרטון",openBoxes]];
+const bedSpot=H.spots[0],sofaSpot=H.spots[6];
+
+// ---------- אפליקציית חנות ובית ----------
+const home=$("home"),app=$("app");
+const screen=t=>{home.hidden=true;app.hidden=false;app.textContent="";el("button","‹ חזרה",app).onclick=()=>{app.hidden=true;home.hidden=false};el("h3",t,app)};
+function order(s){return async()=>{const[id,name,price,kind]=s;if(kind!=="food"&&kind!=="meal"&&(st.owned.includes(id)||st.orders.some(o=>o.id===id)))return say("כבר יש לך את זה");
+ if(!await pay(price))return;st.orders.push({n:Date.now()+Math.random(),id,at:Date.now()+40000});save();say("ההזמנה נקלטה: "+name+". תגיע הביתה בקרטון");shop()}}
+let eta=null;
+function shop(){screen("🛒 חנות אונליין");el("div","כסף: "+cash+" ₪",app);eta=el("div","",app,"white-space:pre-line;font-size:13px;margin:6px 0");
+ for(const[title,kind]of[["מצרכים","food"],["אוכל מוכן","meal"],["לבית","deco"],["משחקים","game"]]){el("h3",title,app,"margin:10px 0 0");
+  for(const s of SHOP.filter(s=>s[3]===kind)){const has=(kind==="deco"||kind==="game")&&st.owned.includes(s[0]);el("button",has?"✓ "+s[1]:s[1]+" | "+s[2]+" ₪",app).onclick=order(s)}}}
+function myHome(){screen("🏠 הבית שלי");el("div","אנרגיה: "+Math.round(st.energy)+"% | שובע: "+Math.round(st.food)+"%",app).className="card";
+ el("div","מקרר: "+list(st.fridge),app).className="card";el("div","ארון מזון: "+list(st.pantry),app).className="card";
+ el("button","לחזור הביתה",app).onclick=()=>{const m=LIFE.marks.find(m=>m.kind==="home");if(!m||mode!=="walk"||inside)return say("אפשר לחזור הביתה כשאתה הולך ברחוב");x=m.p[0];z=m.p[1]+1.5;$("close").onclick();say("הגעת הביתה. לחץ על כניסה")}}
+const icon=(id,i,t,f)=>{const b=el("button",t,home);b.id=id;b.dataset.i=i;b.onclick=f};
+icon("shopapp","🛒","חנות",shop);icon("houseapp","🏠","הבית",myHome);
+
+const bar=el("div","",$("info"));let shown="",warned=0,keep=0;
+const prev=extra;extra=(dt,t)=>{prev(dt,t);
+ if(!real)return;
+ // צרכים: אנרגיה ושובע יורדים לאט
+ if(!pose){st.energy=Math.max(0,st.energy-dt/12);st.food=Math.max(0,st.food-dt/9)}
+ keep+=dt;if(keep>5){keep=0;save()}
+ const text="אנרגיה "+Math.round(st.energy)+"% | שובע "+Math.round(st.food)+"%";if(text!==shown)bar.textContent=shown=text;
+ warned-=dt;if(warned<=0&&!note&&(st.energy<20||st.food<20)){warned=45;say(st.energy<20?"אתה עייף. לך הביתה לישון במיטה":"אתה רעב. כדאי לאכול משהו")}
+ if(st.orders.length)syncBoxes();
+ if(eta&&eta.isConnected&&frame%20===0)eta.textContent=st.orders.map(o=>{const s=Math.ceil((o.at-Date.now())/1000);return item(o.id)[1]+(s>0?": בדרך, "+s+" שניות":": מחכה בבית 📦")}).join("\n");
+ if(!pose)shade.style.opacity=st.energy<8?.35:0;
+ if(pose&&(inside!==H||Math.hypot(x-pose.x,z-pose.z)>.08))stand();
+ bedSpot[2]=pose&&pose.kind==="sleep"?"לקום":"לישון במיטה";sofaSpot[2]=pose&&pose.kind==="sofa"?"לקום":"לשבת על הספה";
+ if(pose){pose.t+=dt;speed=0;me.visible=true;walk(me,0,0);
+  if(pose.kind==="sleep"){me.position.set(CX-5.8,.95,-3.9);me.rotation.set(-Math.PI/2,0,0);shade.style.opacity=pose.t>1?.85:0;st.energy=Math.min(100,st.energy+dt*16);
+   if(pose.t>7){stand();st.energy=100;st.food=Math.max(0,st.food-10);hour=7;save();say("בוקר טוב! ישנת מצוין")}}
+  else{me.position.set(CX+6.15,-.3,2.5);me.rotation.set(0,-Math.PI/2,0);const L=me.userData.limbs;L[0].rotation.x=L[1].rotation.x=-1.5;st.energy=Math.min(100,st.energy+dt*1.5)}}
+ if(cooking>0){cooking-=dt;if(cooking<=0){st.table.push(dish);save();say(dish[0]+" מוכן! אפשר לאכול בשולחן")}}
+ plates.forEach((p,i)=>p.visible=i<st.table.length);
+ if(toy&&inside===H)toy.forEach((c,i)=>{const a=t*.0012-i*.4;c.position.set(-.3+Math.cos(a)*1.2,0,2.6+Math.sin(a)*1.2);c.rotation.y=-a});
+ fishes.forEach((f,i)=>f.position.z=5.2+Math.sin(t*.001*(1+i*.3)+i*2)*.65);
+};
+window.HOUSE={st,H,pay,openBoxes,rest};
 })();
 </script>
 </body>
