@@ -92,7 +92,7 @@ document.querySelectorAll("[data-a]").forEach(b=>b.onclick=async()=>{
  catch(e){err.textContent=e.message}
 });
 const $=id=>document.getElementById(id),rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
-const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));document.body.prepend(R.domElement);
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(Math.max(devicePixelRatio,1.5),2));document.body.prepend(R.domElement);
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.1;R.outputEncoding=THREE.sRGBEncoding;
 const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(70,1,.1,500);
 function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}
@@ -1013,7 +1013,7 @@ let tt=0;const CYCLE=100;
 function schedule(s){ // 0-55 ממתינים, 55-70 מגיעה, 70-90 עומדת, 90-100 יוצאת
  const u=tt+s.off,c=u%CYCLE,dir=Math.floor(u/CYCLE)%2?1:-1;s.here=c>=70&&c<90;s.wait=c<70?70-c:c<90?0:CYCLE-c+70;s.dir=c<90?dir:-dir;
  const slide=c<55?null:c<70?-Math.pow((70-c)/15,2)*320:c<90?0:Math.pow((c-90)/10,2)*320;
- s.t.visible=real&&!inside&&slide!==null;if(slide!==null)s.t.position.set(s.x,0,s.z+slide*dir);s.left=c<90?90-c:0;
+ s.t.visible=real&&!inside&&slide!==null&&mode!=="seat";if(slide!==null)s.t.position.set(s.x,0,s.z+slide*dir);s.left=c<90?90-c:0;
  return s}
 function boardDraw(s){const c=s.cv.getContext("2d");c.fillStyle="#06121f";c.fillRect(0,0,1024,512);c.direction="rtl";c.textAlign="right";
  const line=(t,y,col,size)=>{c.fillStyle=col;c.font="bold "+size+"px Arial";c.fillText(t,990,y,960)};
@@ -1051,7 +1051,7 @@ const plain=use;use=function(){if(inside===train)return say3("יורדים רק 
   if(real&&mode==="walk"){if(!doorAt||Math.hypot(x-doorAt[0],z-doorAt[1])>30)doors3();
    const s=ST.find(s=>x-s.x>-16.8&&x-s.x<1&&Math.abs(z-s.z)<22),d=doorG.find(d=>Math.hypot(x-d.x,z-d.z)<3);
    if(s&&!ticket){if(x-s.x<-7){label="העברת רב־קו";task=()=>{ticket=true;say3("ביפ! הרב־קו אושר, השער נפתח")}}}
-   else if(s){if(s.here){label="עלייה לרכבת";task=()=>{dir=s.dir;at=ST.indexOf(s);if(!ST[at+dir])dir=-dir;at+=dir;rideT=0;train.leg=0;checked=false;inside=train;x=train.cx;z=0;head=0;look=0}}else note="הרכבת בעוד "+mmss(s.wait)}
+   else if(s){if(s.here){label="עלייה לרכבת";task=()=>{let d_=s.dir,i0=ST.indexOf(s);if(!ST[i0+d_])d_=-d_;const stops=[];for(let k=i0;ST[k];k+=d_)stops.push({n:ST[k].n,p:[ST[k].x-2000,ST[k].z]});ticket=false;window.boardTrain(stops)}}else note="הרכבת בעוד "+mmss(s.wait)}
    else if(d){label="כניסה לבניין";task=()=>{door=d;lobby.x=d.x;lobby.z=d.z;inside=lobby;x=lobby.cx;z=5;head=Math.PI;look=0}}}}
  act2.style.display=label?"block":"none";act2.textContent=label;
  // המצלמה לא נכנסת לתוך הרכבת
@@ -1144,10 +1144,14 @@ const prev=extra;extra=(dt,t)=>{prev(dt,t);
 (function(){
 // אנשים: צורות חלקות, ברכיים, מרפקים, פנים וכיפה
 const SKIN=[0xf1c9a5,0xdfae88,0xc28a63,0xeabb94],HAIR=[0x1b1410,0x4a2f1b,0x6b4423,0x2a2a2a,0x8c8c8c];
-const soft=c=>mat(c),lathe=p=>new THREE.LatheGeometry(p.map(([r,y])=>new THREE.Vector2(r,y)),20);
+const soft=c=>mat(c),lathe=p=>new THREE.LatheGeometry(p.map(([r,y])=>new THREE.Vector2(r,y)),36);
 const limbGeo=(a,b,len)=>lathe([[0,-len-b*.6],[b*.8,-len-b*.3],[b,-len],[(a+b)*.53,-len*.55],[a,-len*.12],[a*.8,a*.55],[0,a*.75]]);
 const G={torso:lathe([[0,-.02],[.19,0],[.19,.14],[.21,.32],[.245,.47],[.23,.56],[.1,.61],[0,.62]]),hips:lathe([[0,-.14],[.12,-.11],[.18,0],[.172,.09],[0,.1]]),
- thigh:limbGeo(.1,.068,.44),shin:limbGeo(.072,.05,.42),uarm:limbGeo(.072,.05,.29),farm:limbGeo(.05,.034,.27),ball:new THREE.SphereGeometry(1,22,18),cap:new THREE.SphereGeometry(1,22,14,0,Math.PI*2,0,Math.PI*.52)};
+ thigh:limbGeo(.1,.068,.44),shin:limbGeo(.072,.05,.42),uarm:limbGeo(.072,.05,.29),farm:limbGeo(.05,.034,.27),ball:new THREE.SphereGeometry(1,34,26),cap:new THREE.SphereGeometry(1,34,20,0,Math.PI*2,0,Math.PI*.52)};
+// מרקם של נקודות זעירות: נקבוביות בעור, אריג בבגד, שערות
+const grain=(base,dots,lo,hi,w,h)=>{const t=paint(256,256,c=>{c.fillStyle=base;c.fillRect(0,0,256,256);for(let i=0;i<dots;i++){const v=lo+Math.floor(Math.random()*(hi-lo));c.fillStyle="rgb("+v+","+v+","+v+")";c.fillRect(Math.random()*256,Math.random()*256,w,h)}});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t};
+const skinT=grain("#f6f4f2",5200,222,255,1.5,1.5),weaveT=grain("#efefef",9000,208,255,2,1),jeanT=grain("#e6e6e6",9000,185,255,1,3),hairT=grain("#c9c9c9",5200,110,255,1,9),fine_={};
+const tex=(c,t,name)=>{const k=name+c;if(fine_[k])return fine_[k];const m=soft(c).clone();m.map=t;m.needsUpdate=true;return fine_[k]=m};
 const people3=S.children.filter(g=>g.userData.limbs);
 window.variety=n=>{const old=n%4===3,kid=n%4===0;return{
  shirt:[0xf4f4f4,0x3d6fa8,0xc0453b,0x2f5d46,0xe0a030,0x23395d,0x7b4f8c,0xaecbe6,0x2a9d8f,0x8a9099,0xe76f51,0x3a3f45,0x6b8e23,0x1d8acb][(n*5+2)%14],
@@ -1155,7 +1159,7 @@ window.variety=n=>{const old=n%4===3,kid=n%4===0;return{
  sleeve:n%3===1||kid&&n%8===0?"short":"long",vest:n%7===3,jacket:null,
  pants:[0x1c1f26,0x2f4a6d,0x6b5f49,0x3f5f8a,0x8a7a58,0x454a52][(n*7)%6],shoes:[0x222222,0x6b4423,0xeeeeee,0x23395d][(n*3)%4],
  hair:old?[0xbfbfbf,0x8c8c8c,0xe6e6e6][n%3]:HAIR[(n*3+1)%4],style:["short","curly","short","peyot","buzz"][n%5],
- head:n%6===5?"none":"kippah",bag:n%5===2,beard:old||n%9===2}};
+ head:"none",bag:n%5===2,beard:old||n%9===2}};
 const cloths={};
 function cloth(o){const key=o.shirt+o.pattern+o.second;if(cloths[key])return cloths[key];const hx=v=>"#"+v.toString(16).padStart(6,"0");
  const t=paint(128,128,c=>{c.fillStyle=hx(o.shirt);c.fillRect(0,0,128,128);c.fillStyle=hx(o.second);
@@ -1168,15 +1172,15 @@ window.dressPerson=build3;
 function build3(g,o){
  const n=Math.max(0,people3.indexOf(g)),old=g.userData.limbs.map(l=>l.rotation.x),u=g.userData.uniform;
  while(g.children.length)g.remove(g.children[0]);
- const sk=soft(SKIN[n%4]),hr=soft(o.hair),shirt=u?soft(0x0d2a4a):!o.pattern||o.pattern==="plain"?soft(o.shirt):cloth(o),pants=soft(u?0x14213d:o.pants);
+ const sk=tex(SKIN[n%4],skinT,"s"),hr=tex(o.hair,hairT,"h"),shirt=u?tex(0x0d2a4a,weaveT,"w"):!o.pattern||o.pattern==="plain"?tex(o.shirt,weaveT,"w"):cloth(o),pants=tex(u?0x14213d:o.pants,jeanT,"j");
  const fine=[],add=(geo,m,sx,sy,sz,x,y,z,p,small)=>{const o=part(geo,m,sx,sy,sz,x,y,z,p||g);if(small){o.castShadow=false;fine.push(o)}return o};
  const joint=(x,y,p)=>{const j=new THREE.Group();j.position.set(x,y,0);(p||g).add(j);return j};
  add(G.torso,shirt,1,1,.68,0,.98,0);add(G.hips,pants,1,1,.72,0,.99,0);add(tube,0x1c1c1c,.174,.045,.125,0,1.06,0);
  const limbs=[];
  for(const d of[-1,1]){const hip=joint(d*.095,.94);add(G.thigh,pants,1,1,1,0,0,0,hip);const knee=joint(0,-.44,hip);add(G.shin,pants,1,1,1,0,0,0,knee);
-  add(G.ball,o.shoes??0x222222,.075,.055,.15,0,-.45,.055,knee);add(G.ball,0x111111,.078,.022,.155,0,-.49,.055,knee,true);hip.userData.knee=knee;limbs.push(hip)}
+  add(G.ball,o.shoes??0x222222,.075,.055,.15,0,-.45,.055,knee);add(G.ball,0x111111,.078,.022,.155,0,-.49,.055,knee,true);for(let k=0;k<3;k++)add(unit,0xdddddd,.075,.008,.012,0,-.398-k*.006,.07+k*.03,knee,true);hip.userData.knee=knee;limbs.push(hip)}
  for(const d of[-1,1]){const sh=joint(d*.265,1.49);add(G.uarm,o.jacket&&!u?soft(0x2a2d34):shirt,1,1,1,0,0,0,sh);const el2=joint(0,-.29,sh);add(G.farm,o.sleeve==="short"&&!u?sk:o.jacket?soft(0x2a2d34):shirt,1,1,1,0,0,0,el2);
-  add(G.ball,sk,.033,.058,.042,0,-.31,.004,el2);add(G.ball,sk,.014,.032,.014,-d*.026,-.29,.022,el2,true);sh.userData.elbow=el2;el2.rotation.x=-.15;limbs.push(sh)}
+  add(G.ball,sk,.03,.042,.04,0,-.3,.004,el2);for(let k=0;k<4;k++){add(G.ball,sk,.0085,.03-(k===0||k===3?.005:0),.0095,0,-.342,.031-k*.019,el2,true)}add(G.ball,sk,.012,.03,.012,-d*.024,-.305,.033,el2,true).rotation.x=-.5;add(tube,shirt,.04,.035,.04,0,-.255,0,el2,true);sh.userData.elbow=el2;el2.rotation.x=-.15;limbs.push(sh)}
  if(o.jacket&&!u){const j=soft(0x2a2d34);if(o.jacket==="closed")add(G.torso,j,1.06,1,.74,0,.975,0);else{add(G.torso,j,1.06,1,.62,0,.975,-.02);for(const d of[-1,1])add(unit,j,.11,.52,.03,d*.12,1.25,.155)}}
  if(o.vest&&!u)add(G.torso,soft(o.second===0xffffff?0x454a52:o.second),1.07,.86,.73,0,.99,0);
  if(o.bag){add(unit,soft([0x37474f,0x8e1b1b,0x1f4e79][n%3]),.3,.38,.14,0,1.3,-.21)}
@@ -1185,12 +1189,14 @@ function build3(g,o){
  if(o.style==="curly")for(let i=0;i<14;i++){const a=i*2.4;add(G.ball,hr,.035,.035,.035,Math.cos(a)*.085,1.86+(i%3)*.022,Math.sin(a)*.085-.02,0,true)}
  if(o.style==="peyot")for(const d of[-1,1])add(tube,hr,.014,.12,.014,d*.115,1.7,.045);
  for(const d of[-1,1]){add(G.ball,sk,.018,.032,.022,d*.118,1.755,0,0,true);add(G.ball,0xffffff,.019,.01,.008,d*.042,1.777,.117,0,true);add(G.ball,n%2?0x3b2414:0x2e5a7a,.0075,.0075,.004,d*.042,1.777,.125,0,true);add(G.ball,0x111111,.0035,.0035,.002,d*.042,1.777,.129,0,true);add(G.ball,hr,.027,.005,.008,d*.044,1.8,.119,0,true)}
- add(G.ball,sk,.017,.033,.022,0,1.743,.127,0,true);add(G.ball,0xa8605a,.034,.0075,.008,0,1.698,.115,0,true);
+ add(G.ball,sk,.012,.036,.017,0,1.755,.124,0,true);add(G.ball,sk,.016,.012,.016,0,1.728,.132,0,true);for(const d of[-1,1]){add(G.ball,sk,.009,.008,.01,d*.014,1.724,.126,0,true);add(G.ball,sk,.022,.006,.009,d*.042,1.79,.119,0,true);add(G.ball,0xffffff,.0018,.0018,.001,d*.042+.003,1.78,.1315,0,true)}
+ add(G.ball,0xb06a62,.031,.0055,.008,0,1.7,.115,0,true);add(G.ball,0xc07a70,.027,.0065,.008,0,1.689,.113,0,true);
+ if(!o.jacket){for(let i=0;i<6;i++)add(G.ball,0xd8d8d8,.008,.008,.005,0,1.5-i*.072,[.158,.168,.158,.143,.132,.13][i],0,true);}
+ add(unit,0xb9bec4,.05,.032,.012,0,1.06,.127,0,true);
  if(!u&&o.beard)add(G.ball,hr,.085,.065,.06,0,1.665,.07);
  if(u){add(tube,0x0d2a4a,.14,.08,.14,0,1.9,0);add(G.ball,0x0d2a4a,.1,.012,.07,0,1.865,.13)}
  else if(o.head==="hat"){add(tube,0x101010,.21,.015,.21,0,1.875,0);add(tube,0x101010,.125,.12,.125,0,1.93,0)}
   else if(o.head==="cap"){add(G.cap,0x1f3a68,.13,.09,.14,0,1.855,0);add(G.ball,0x1f3a68,.08,.01,.07,0,1.86,.14)}
- else if(o.head!=="none")add(G.cap,[0x141414,0x1f3a68,0x141414,0x6b4423][n%4],.1,.024,.108,0,1.908,-.018,0,true);
  g.userData.limbs=limbs;g.userData.fine=fine;limbs.forEach((l,i)=>l.rotation.x=old[i]||0);
  if(old[0]<-1.2)limbs.slice(0,2).forEach(l=>l.userData.knee.rotation.x=1.45);
 }
@@ -1226,8 +1232,9 @@ const clouds=new THREE.Group();S.add(clouds);
 for(let i=0;i<22;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:puff,fog:false,transparent:true,depthWrite:false,toneMapped:false})),a=i*2.4,r=150+(i*37)%190;s.position.set(Math.cos(a)*r,55+(i*23)%90,Math.sin(a)*r);s.scale.set(90+(i*13)%60,34+(i*7)%20,1);clouds.add(s)}
 
 // ===== הלבוש שלי (נשמר בטלפון) =====
-let look0={shirt:0xf4f4f4,sleeve:"long",jacket:null,pants:0x1c1f26,hair:0x2a1b10,style:"short",head:"kippah"},muscle=0;
+let look0={shirt:0xf4f4f4,sleeve:"long",jacket:null,pants:0x1c1f26,hair:0x2a1b10,style:"short",head:"none"},muscle=0;
 try{Object.assign(look0,JSON.parse(localStorage.getItem("tal_look")||"{}"))}catch(e){}
+if(look0.head==="kippah")look0.head="none";
 const wear=o=>{Object.assign(look0,o);try{localStorage.setItem("tal_look",JSON.stringify(look0))}catch(e){}dressPerson(me,look0)};
 dressPerson(me,look0);
 
@@ -1249,7 +1256,59 @@ function cabin(kind){
  return g;
 }
 function sit(h){const L=h.userData.limbs;for(let i=0;i<2;i++){L[i].rotation.x=-1.5;if(L[i].userData.knee)L[i].userData.knee.rotation.x=1.5}}
-const cabins={taxi:cabin("taxi"),bus:cabin("bus"),tram:cabin("tram")};cabins.train=cabins.tram;
+// קרון רכבת ישראל: מושבים, שולחנות, מדפים, תאורה ומסך
+const railScreen=document.createElement("canvas");railScreen.width=512;railScreen.height=192;const railTex=new THREE.CanvasTexture(railScreen);
+const SEATS=[];for(const k of[-4.6,-2.8,-1,.8,2.6,4.4])for(const x_ of[1.32,.72,-.72,-1.32])SEATS.push([x_,k]);
+const TAKEN=new Set([6,9,15,19]);
+function railCar(){
+ const g=new THREE.Group();g.visible=false;S.add(g);const b=(w,h,d,c,px,py,pz)=>box(w,h,d,c,px,py,pz,g);
+ const speckle=(bg,dot,n)=>{const t=paint(128,128,c=>{c.fillStyle=bg;c.fillRect(0,0,128,128);c.fillStyle=dot;for(let i=0;i<n;i++)c.fillRect((i*47)%128,(i*89)%128,3,3)});t.wrapS=t.wrapT=THREE.RepeatWrapping;return t};
+ const fabric=new THREE.MeshStandardMaterial({map:speckle("#1b4f8f","#6fb1e8",260),roughness:1}),carpet=speckle("#3b4250","#66707f",500);carpet.repeat.set(3,14);
+ const floor=new THREE.MeshStandardMaterial({map:carpet,roughness:1}),wall=new THREE.MeshStandardMaterial({color:0xf2f3f5,roughness:.6}),glow=new THREE.MeshBasicMaterial({color:0xfff6dc}),glass=new THREE.MeshStandardMaterial({color:0xbfe3f5,transparent:true,opacity:.08,depthWrite:false});
+ b(3.4,.1,14,floor,0,.35,0);b(3.4,.1,14,wall,0,3,0);
+ for(const s of[-1.72,1.72]){b(.08,.95,14,wall,s,.85,0);b(.1,.09,14,0x1a4f9c,s,1.34,0);b(.08,.6,14,wall,s,2.7,0);b(.03,1.05,14,glass,s,1.88,0);for(let k=-7;k<=7;k+=1.75)b(.11,1.1,.16,wall,s,1.88,k);
+  b(.5,.05,13,0xb8c4d0,s*.83,2.5,0);for(let k=-5;k<=5;k+=2.6)b(.34,.22,.6,[0x8e1b1b,0x222222,0x2f5d46,0x6b4423][(k+5)/2.6|0],s*.84,2.64,k)}
+ for(const s of[-.55,.55])b(.16,.04,13.4,glow,s,2.93,0);
+ for(const[x_,k]of SEATS){b(.54,.14,.52,fabric,x_,.86,k);b(.54,.78,.13,fabric,x_,1.3,k-.3);b(.34,.2,.15,0xe8eef5,x_,1.62,k-.3);b(.07,.05,.45,0x222831,x_+Math.sign(x_)*.29,1.1,k);b(.08,.45,.08,0x555b66,x_,.6,k)}
+ for(const k of[-1.9,3.5])for(const s of[-1.02,1.02]){b(1,.04,.42,0xd7b98e,s,1.22,k);b(.05,.8,.05,0x8a9099,s,.8,k)}
+ for(const k of[-7,7]){b(3.4,2.65,.1,wall,0,1.67,k);for(const s of[-.44,.44]){b(.84,2.2,.06,0x1a4f9c,s,1.5,k*.992);b(.5,.8,.02,0x0d1b2a,s,1.95,k*.985)}b(.04,2.2,.08,0xfdd835,0,1.5,k*.99)}
+ for(const s of[-.42,.42])for(const k of[-5.5,5.5])part(tube,0xfdd835,.022,2.6,.022,s,1.67,k,g);
+ const scr=new THREE.Mesh(new THREE.PlaneGeometry(1.5,.56),new THREE.MeshBasicMaterial({map:railTex,toneMapped:false}));scr.position.set(0,2.55,6.88);scr.rotation.y=Math.PI;g.add(scr);
+ [...TAKEN].forEach((n,i)=>{const h=human(0x666666);S.remove(h);g.add(h);dressPerson(h,variety(i*5+2));h.position.set(SEATS[n][0],-.02,SEATS[n][1]-.02);sit(h)});
+ return g}
+let screenText="";
+function drawScreen(a,b2){if(a+b2===screenText)return;screenText=a+b2;const c=railScreen.getContext("2d");c.fillStyle="#06121f";c.fillRect(0,0,512,192);c.direction="rtl";c.textAlign="center";c.fillStyle="#ffd23f";c.font="bold 52px Arial";c.fillText(a,256,72,490);c.fillStyle="#7ee787";c.font="bold 76px Arial";c.fillText(b2,256,160,490);railTex.needsUpdate=true}
+const cabins={taxi:cabin("taxi"),bus:cabin("bus"),tram:cabin("tram"),train:railCar()};
+// ישיבה בקרון
+const bar=el("div","",null,"position:fixed;display:none;z-index:6;bottom:245px;left:6px;right:6px;gap:6px;justify-content:center;flex-wrap:wrap");
+const listBox=el("div","",null,"position:fixed;display:none;z-index:6;top:262px;right:8px;max-height:22vh;overflow:auto;background:#06121fe8;color:#fff;border-radius:14px;padding:8px 12px;font:14px Arial;direction:rtl;min-width:170px;line-height:1.7");
+let showList=true,listText="";
+const css_="font-size:13px;padding:8px 11px;margin:0",sitBtn=el("button","",bar),moveBtn=el("button","מקום אחר",bar),selfBtn=el("button","",bar),listBtn=el("button","רשימת תחנות",bar);
+for(const b of bar.children)b.style.cssText=css_;
+const free=SEATS.map((_,i)=>i).filter(i=>!TAKEN.has(i));
+sitBtn.onclick=()=>{const T=trip;if(!T)return;T.seat=T.seat===undefined?free.find(i=>SEATS[i][1]===-1&&SEATS[i][0]>1)??free[0]:undefined;T.self=false;look=T.seat===undefined?0:Math.sign(SEATS[T.seat][0])*.7;pitch=0;if(T.seat===undefined)walk(me,0,0)};
+moveBtn.onclick=()=>{const T=trip;if(T&&T.seat!==undefined){T.seat=free[(free.indexOf(T.seat)+1)%free.length];look=Math.sign(SEATS[T.seat][0])*.7}};
+selfBtn.onclick=()=>{if(trip){trip.self=!trip.self;look=!trip.self&&trip.seat!==undefined?Math.sign(SEATS[trip.seat][0])*.7:0;pitch=0}};
+listBtn.onclick=()=>showList=!showList;
+function railUI(T,leg){
+ const L=leg.L,done=T.d>=len(T.line),k=done?leg.j:leg.i+T.next,v=SPEED.train*(T.fast?4:1),total=len(T.line);
+ const secs=done?0:T.wait>0?T.wait:(T.marks[T.next]-T.d)/v,nextName=done?L.stops[leg.j].n:L.stops[k+1].n;
+ drawScreen(done?"תחנת "+nextName:T.wait>0?"בתחנת "+L.stops[k].n:"התחנה הבאה: "+nextName,done?"הגעתם":(T.wait>0?"יוצאים ":"")+mmss(secs));
+ hud.textContent="🚆 "+lineName(L)+"\n"+(done?"הגעת לתחנת "+nextName:T.wait>0?"בתחנת "+L.stops[k].n+" | הדלתות פתוחות, יוצאים בעוד "+mmss(secs):"התחנה הבאה: "+nextName+"\n⏱ "+mmss(secs))+(T.check>0?"\nפקח: הרב־קו תקין, נסיעה טובה":"");
+ sitBtn.textContent=T.seat===undefined?"לשבת על הספסל":"לקום";moveBtn.style.display=selfBtn.style.display=T.seat===undefined?"none":"";selfBtn.textContent=T.self?"מבט מהמושב":"לראות את עצמי";
+ bar.style.display="flex";listBox.style.display=showList?"block":"none";
+ const rows=L.stops.map((st,i)=>{let mark="○",extra_="";if(i<leg.i)return null;if(i<k||(i===k&&!done))mark=i===k&&T.wait>0?"▶":"✓";
+  else if(!done){mark=i===k+1&&!(T.wait>0)?"▶":"○";if(i<=leg.j)extra_=" · "+mmss((T.marks[i-leg.i-1]-T.d)/v+Math.max(0,T.wait)+8*(i-k-1))}else mark="✓";
+  return mark+" "+st.n+(i===leg.j?" (לרדת כאן)":"")+extra_}).filter(Boolean).join("\n");
+ if(rows!==listText){listText=rows;listBox.textContent=rows;listBox.style.whiteSpace="pre-line"}}
+function railView(T,p){
+ const c=cabins.train,cs=Math.cos(p[2]),sn=Math.sin(p[2]),W_=(u,f)=>[x+u*cs+f*sn,z-u*sn+f*cs];
+ c.visible=true;c.position.set(x,0,z);c.rotation.y=p[2];
+ const seat=T.seat===undefined?null:SEATS[T.seat];me.visible=!!(seat&&T.self);
+ if(seat){const[a,b2]=W_(seat[0],seat[1]);me.position.set(a,-.02,b2);me.rotation.set(0,p[2],0);sit(me)}
+ let from,to;
+ if(seat&&T.self){from=W_(0,seat[1]+2.1);to=W_(seat[0],seat[1]);C.position.set(from[0],2.15,from[1]);C.lookAt(to[0],1.35+pitch*3,to[1])}
+ else{const[u,y,f]=seat?[seat[0]*.92,1.98,seat[1]+.05]:[0,2.12,-6.2];from=W_(u,f);const a=p[2]+look;C.position.set(from[0],y,from[1]);C.lookAt(from[0]+Math.sin(a)*8,y-.9+pitch*5,from[1]+Math.cos(a)*8)}}
 function shell(kind){ // הרכב כפי שרואים מבחוץ
  if(kind==="taxi"){const t=vehicle("car",0xf2b705);box(.7,.22,.3,0xffffff,0,1.82,-.3,t);return t}
  const rail=kind!=="bus",v=vehicle(rail?"train":"bus",kind==="tram"?0xc62828:kind==="train"?0x1a4f9c:0x1f9d55);if(rail)v.scale.set(1,1,.8);return v}
@@ -1259,7 +1318,7 @@ let trip=null;
 function follow(line,d){for(let i=1;i<line.length;i++){const l=dist(line[i-1],line[i]);if(d<=l||i===line.length-1){const k=l?Math.min(1,d/l):0,a=line[i-1],b=line[i];return[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,Math.atan2(b[0]-a[0],b[1]-a[1])]}d-=l}return[line[0][0],line[0][1],0]}
 const len=l=>l.reduce((s,p,i)=>i?s+dist(l[i-1],p):0,0);
 const road=(a,b)=>NAV.ready()&&NAV.path(a,b,"car")||[a,b];
-function endTrip(px,pz){if(!trip)return;tunnel.visible=false;cabins[trip.kind].visible=false;if(trip.model)S.remove(trip.model);mode="walk";x=px;z=pz;speed=0;look=0;pitch=0;trip=null;hud.style.display=go.style.display=extraBtn.style.display="none"}
+function endTrip(px,pz){if(!trip)return;tunnel.visible=false;bar.style.display=listBox.style.display="none";walk(me,0,0);cabins[trip.kind].visible=false;if(trip.model)S.remove(trip.model);mode="walk";x=px;z=pz;speed=0;look=0;pitch=0;trip=null;hud.style.display=go.style.display=extraBtn.style.display="none"}
 
 // ===== תחבורה ציבורית: קווים אמיתיים מהמפה, זמנים של המשחק =====
 let lines=null,loadingT=false;
@@ -1307,6 +1366,9 @@ function plans(a,b){
   const ref=o.legs[0].L;for(const L of lines)if(L.ref===ref.ref&&L.kind===ref.kind)skip.add(L)}
  add(route(a,b,new Set(),true)); // אפשרות ברכבות בלבד
  return out.sort((p,q)=>p.t-q.t)}
+window.boardTrain=stops=>{endTrip(x,z);const L={kind:"train",ref:"",to:stops[stops.length-1].n,stops,head:150,off:0};
+ const line=stops.map(s_=>[s_.p[0]+OX,s_.p[1]]),marks=line.slice(1).map((_,i)=>len(line.slice(0,i+2)));
+ trip={type:"transit",kind:"train",state:"ride",plan:{legs:[{L,i:0,j:stops.length-1}]},n:0,dest:null,line,marks,d:0,next:0,wait:8,check:0};mode="seat";look=0;pitch=0};
 function startTransit(plan,dest){endTrip(x,z);const leg=plan.legs[0];trip={type:"transit",kind:leg.L.kind,plan,n:0,dest,state:"walk"};NAV.start(null,leg.L.stops[leg.i].p)}
 window.TRANSIT={lines:()=>lines,async show(a,b,box){
  box.hidden=false;box.textContent="טוען קווים...";
@@ -1344,7 +1406,7 @@ function room(name,cx,floor,build){
  const put=(w,h,d,c,px,pz,y,free)=>{box(w,h,d,c,cx+px,y===undefined?h/2:y,pz);if(y===undefined&&!free)r.solid.push([cx+px,pz,w/2,d/2])};build(r,put,cx);return r}
 const colors=[["לבן",0xf4f4f4],["תכלת",0xaecbe6],["כחול כהה",0x23395d],["ירוק",0x2f5d46],["אפור",0x8a9099],["שחור",0x17181c],["חום",0x6f4e37]];
 const colorMenu=(title,key)=>choose(title,colors.map(([n,c])=>[n+" (30 ₪)",async()=>{if(await act("food")){wear({[key]:c});say("התלבשת: "+n)}}]));
-const clothesMenu=()=>choose("מה להחליף?",[["צבע חולצה",()=>colorMenu("חולצה","shirt")],["צבע מכנסיים",()=>colorMenu("מכנסיים","pants")],["שרוול ארוך",()=>wear({sleeve:"long"})],["שרוול קצר",()=>wear({sleeve:"short"})],["ז׳קט פתוח",()=>wear({jacket:"open",sleeve:"long"})],["ז׳קט סגור",()=>wear({jacket:"closed",sleeve:"long"})],["בלי ז׳קט",()=>wear({jacket:null})],["כובע שחור",()=>wear({head:"hat"})],["כיפה",()=>wear({head:"kippah"})],["כובע מצחייה",()=>wear({head:"cap"})]]);
+const clothesMenu=()=>choose("מה להחליף?",[["צבע חולצה",()=>colorMenu("חולצה","shirt")],["צבע מכנסיים",()=>colorMenu("מכנסיים","pants")],["שרוול ארוך",()=>wear({sleeve:"long"})],["שרוול קצר",()=>wear({sleeve:"short"})],["ז׳קט פתוח",()=>wear({jacket:"open",sleeve:"long"})],["ז׳קט סגור",()=>wear({jacket:"closed",sleeve:"long"})],["בלי ז׳קט",()=>wear({jacket:null})],["כובע שחור",()=>wear({head:"hat"})],["בלי כובע",()=>wear({head:"none"})],["כובע מצחייה",()=>wear({head:"cap"})]]);
 const hairMenu=()=>choose("איזו תספורת?",[["קצר",()=>wear({style:"short"})],["מתולתל",()=>wear({style:"curly"})],["קצוץ",()=>wear({style:"buzz"})],["עם פאות",()=>wear({style:"peyot"})],["צבע: שחור",()=>wear({hair:0x141010})],["צבע: חום",()=>wear({hair:0x4a2f1b})],["צבע: בהיר",()=>wear({hair:0xa9783f})]].map(([t,f])=>[t,()=>{f();say("יצאת עם תספורת חדשה")}]));
 let workout=0,gymKind="";
 const train1=k=>{gymKind=k;workout=6;say("מתאמן...",6000)};
@@ -1429,11 +1491,16 @@ const prev=extra;extra=(dt,t)=>{prev(dt,t);
    extraBtn.style.display="block";extraBtn.textContent="ביטול";extraBtn.onclick=()=>{endTrip(x,z);NAV.stop()};
    if(d<14&&here&&mode==="walk"){label="עלייה ל"+name;act2=()=>{NAV.stop();let line=[];T.marks=[];for(let k=leg.i;k<leg.j;k++){line=line.concat(L.kind==="bus"?road(L.stops[k].p,L.stops[k+1].p):[L.stops[k].p,L.stops[k+1].p]);T.marks.push(len(line.map(W)))}T.line=line.map(W);S.remove(T.model);T.model=null;T.d=0;T.next=0;T.wait=0;T.state="ride";T.kind=L.kind;mode="seat";look=0;pitch=0}}}
   else{const total=len(T.line);
-   if(T.wait>0)T.wait-=dt;else{T.d=Math.min(total,T.d+SPEED[L.kind]*(T.fast?4:1)*dt);if(T.d>=T.marks[T.next]&&T.next<T.marks.length-1){T.d=T.marks[T.next++];T.wait=4}}
-   const p=follow(T.line,T.d),left=leg.j-leg.i-T.next,done=T.d>=total;ridden(T,p,[0,1.95,-2.6]);
+   if(T.wait>0)T.wait-=dt;else{T.d=Math.min(total,T.d+SPEED[L.kind]*(T.fast?4:1)*dt);if(T.d>=T.marks[T.next]&&T.next<T.marks.length-1){T.d=T.marks[T.next++];T.wait=L.kind==="train"?8:4;T.check=L.kind==="train"&&T.next===1?6:0}}
+   const p=follow(T.line,T.d),left=leg.j-leg.i-T.next,done=T.d>=total;if(T.check>0)T.check-=dt;ridden(T,p,[0,1.95,-2.6]);
    hud.textContent=name+(L.to?" לכיוון "+L.to:"")+"\n"+(done?"הגעת! לרדת כאן: "+off.n:"התחנה הבאה: "+L.stops[leg.i+T.next+1].n+"\nעוד "+left+" תחנות, "+mmss((total-T.d)/SPEED[L.kind]+(left-1)*4)+" | לרדת ב"+off.n);
+   if(L.kind==="train")railUI(T,leg);
    extraBtn.style.display="block";extraBtn.textContent=T.fast?"מהירות רגילה":"האצת הנסיעה";extraBtn.onclick=()=>T.fast=!T.fast;
-   if(done){label="ירידה מה"+(L.kind==="bus"?"אוטובוס":"רכבת");act2=()=>{const px=p[0]+Math.cos(p[2])*3,pz=p[1]-Math.sin(p[2])*3;cabins[T.kind].visible=false;tunnel.visible=false;mode="walk";x=px;z=pz;look=0;hud.style.display="none";
+   const here_=done?leg.j:leg.i+T.next,early=!done&&L.kind==="train"&&T.wait>0&&T.next>0;
+   if(done||early){label=L.kind==="bus"?"ירידה מהאוטובוס":L.kind==="train"?"ירידה בתחנת "+L.stops[here_].n:"ירידה מהרכבת";act2=()=>{let px=p[0]+Math.cos(p[2])*3,pz=p[1]-Math.sin(p[2])*3;cabins[T.kind].visible=false;tunnel.visible=false;bar.style.display=listBox.style.display="none";walk(me,0,0);
+     if(L.kind==="train"){const sp=W(L.stops[here_].p),st=(window.TRAINS||[]).find(o=>Math.hypot(o.x-sp[0],o.z-sp[1])<400);if(st){px=st.x-5;pz=st.z}}
+     mode="walk";x=px;z=pz;look=0;pitch=0;hud.style.display="none";
+     if(early||!T.plan.legs[T.n+1]&&!T.dest){trip=null;return}
      if(T.n+1<T.plan.legs.length){T.n++;T.state="walk";T.hold=0;const m=T.plan.legs[T.n];NAV.start(null,m.L.stops[m.i].p)}else{const d=T.dest;trip=null;NAV.start(null,d)}}}}
   hideUse()}
  hud.style.display=trip?"block":"none";
@@ -1444,7 +1511,7 @@ const tunnel=new THREE.Group();tunnel.visible=false;S.add(tunnel);
  tunnel.add(new THREE.Mesh(new THREE.BoxGeometry(5,5,90),w));for(let k=-40;k<=40;k+=8)for(const a of[-2.45,2.45]){const m=new THREE.Mesh(new THREE.BoxGeometry(.05,.15,1.2),lamp);m.position.set(a,-.4,k);tunnel.add(m)}}
 const inPoly2=(a,b,q)=>{let c=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const[u,v]=q[i],[d,e]=q[j];if(v>b!==e>b&&a<(d-u)*(b-v)/(e-v)+u)c=!c}return c};
 function ridden(T,p,seat){const under=T.type==="transit"&&T.kind!=="bus"&&[[0,0],[1.7,0],[-1.7,0],[0,5],[0,-4]].some(([u,f])=>{const a=p[0]+Math.cos(p[2])*u+Math.sin(p[2])*f,b=p[1]-Math.sin(p[2])*u+Math.cos(p[2])*f;return polys.some(q=>!q.noDoor&&inPoly2(a,b,q))});tunnel.visible=under;if(under){tunnel.position.set(p[0],2.4,p[1]);tunnel.rotation.y=p[2]} // יושבים בפנים ורואים את הרחוב חולף
- x=p[0];z=p[1];head=p[2];speed=0;const c=cabins[T.kind];c.visible=true;c.position.set(x,0,z);c.rotation.y=head;
+ x=p[0];z=p[1];head=p[2];speed=0;if(T.kind==="train")return railView(T,p);const c=cabins[T.kind];c.visible=true;c.position.set(x,0,z);c.rotation.y=head;
  const cs=Math.cos(head),sn=Math.sin(head),sx=x+seat[0]*cs+seat[2]*sn,sz=z-seat[0]*sn+seat[2]*cs,a=head+look;
  C.position.set(sx,seat[1],sz);C.lookAt(sx+Math.sin(a)*8,seat[1]-.25+pitch*5,sz+Math.cos(a)*8)}
 })();
@@ -1742,7 +1809,7 @@ const play=()=>choose("במה לשחק?",[["משחק זיכרון",memory],["ס�
 const radio=()=>choose("📻 איזה ערוץ?",[["אוטומטי",()=>MUSIC.play(-1)],...MUSIC.TUNES.map((t,i)=>[t.n,()=>MUSIC.play(i)]),["כיבוי",()=>MUSIC.stop()]]);
 const COL=[["לבן",0xf4f4f4],["תכלת",0xaecbe6],["כחול כהה",0x23395d],["ירוק",0x2f5d46],["אפור",0x8a9099],["שחור",0x17181c],["חום",0x6f4e37]];
 const colors=(t,key)=>choose(t,COL.map(([n,c])=>[n,()=>wear({[key]:c})]));
-const closet=()=>choose("👕 ארון הבגדים",[["חולצה",()=>colors("צבע חולצה","shirt")],["מכנסיים",()=>colors("צבע מכנסיים","pants")],["שרוול ארוך",()=>wear({sleeve:"long"})],["שרוול קצר",()=>wear({sleeve:"short"})],["ז׳קט פתוח",()=>wear({jacket:"open",sleeve:"long"})],["ז׳קט סגור",()=>wear({jacket:"closed",sleeve:"long"})],["בלי ז׳קט",()=>wear({jacket:null})],["כיפה",()=>wear({head:"kippah"})],["כובע שחור",()=>wear({head:"hat"})],["כובע מצחייה",()=>wear({head:"cap"})]]);
+const closet=()=>choose("👕 ארון הבגדים",[["חולצה",()=>colors("צבע חולצה","shirt")],["מכנסיים",()=>colors("צבע מכנסיים","pants")],["שרוול ארוך",()=>wear({sleeve:"long"})],["שרוול קצר",()=>wear({sleeve:"short"})],["ז׳קט פתוח",()=>wear({jacket:"open",sleeve:"long"})],["ז׳קט סגור",()=>wear({jacket:"closed",sleeve:"long"})],["בלי ז׳קט",()=>wear({jacket:null})],["בלי כובע",()=>wear({head:"none"})],["כובע שחור",()=>wear({head:"hat"})],["כובע מצחייה",()=>wear({head:"cap"})]]);
 
 H.spots=[
  [-3.7,-4,"לישון במיטה",()=>pose?stand():rest("sleep")],
