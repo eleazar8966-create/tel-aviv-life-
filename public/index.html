@@ -420,26 +420,6 @@ for(let i=0;i<40;i++){
  });
 }
 const lin=c=>new THREE.Color(c).convertSRGBToLinear();
-function dress(g,i){
- const age=["child","adult","adult","old"][i%4],skin=pick(["#f1c9a5","#dfae88","#c28a63"]),hair=age==="old"?"#d8d8d8":pick(["#1b1410","#4a2f1b","#8a5a2b","#b5803f"]),eye=pick(["#3b2414","#2e5a7a","#3f5a35"]);
- const face=new THREE.MeshStandardMaterial({roughness:.8,map:paint(512,256,c=>{const cx=128;
-  c.fillStyle=skin;c.fillRect(0,0,512,256);c.fillStyle=hair;c.fillRect(0,0,512,62);c.fillRect(230,0,282,150);
-  for(const d of[-22,22]){c.fillStyle="#fff";c.beginPath();c.ellipse(cx+d,112,11,6,0,0,7);c.fill();c.fillStyle=eye;c.beginPath();c.arc(cx+d,112,5,0,7);c.fill();c.fillStyle=hair;c.fillRect(cx+d-13,97,26,4)}
-  c.strokeStyle="#00000040";c.lineWidth=3;c.beginPath();c.moveTo(cx,115);c.lineTo(cx-6,140);c.lineTo(cx+4,143);c.stroke();
-  c.strokeStyle="#9c4a44";c.lineWidth=4;c.beginPath();c.moveTo(cx-17,162);c.quadraticCurveTo(cx,170,cx+17,162);c.stroke();
-  if(age==="old"){c.fillStyle=hair;c.beginPath();c.ellipse(cx,192,42,30,0,0,7);c.fill()}})});
- const hue=Math.round(i*137.5)%360,kind=i%4;
- const cloth=new THREE.MeshStandardMaterial({roughness:.9,map:paint(128,128,c=>{c.fillStyle="hsl("+hue+",55%,48%)";c.fillRect(0,0,128,128);c.fillStyle="hsl("+(hue+40)%360+",40%,82%)";
-  for(let k=8;k<128;k+=22){if(kind===1)c.fillRect(0,k,128,7);if(kind===2)c.fillRect(k,0,5,128);if(kind===3){c.fillRect(0,k,128,3);c.fillRect(k,0,3,128)}}})});
- g.traverse(m=>{if(!m.isMesh)return;if(m.userData.head)m.material=face;else if(m.userData.shirt)m.material=cloth});
- g.scale.setScalar(age==="child"?.68:age==="old"?.94:rnd(.96,1.06));
- return age;
-}
-function walk(g,t,amt){g.userData.limbs.forEach((l,i)=>l.rotation.x=Math.sin(t)*amt*[1,-1,-1,1][i])}
-const shirts=[0xe63946,0x1d70b8,0xffffff,0x2a9d8f,0xf4a261,0x6c757d,0x222222,0x8ac926];
-const people=[];
-for(let i=0;i<40;i++){const g=human(pick(shirts)),axis=i%2,line=pick(lines)+pick([-8,8]);const age=dress(g,i);people.push({g,axis,line,t:rnd(-140,140),d:pick([-1,1]),v:age==="old"?.7:rnd(1,1.8),near:0,age})}
-
 function vehicle(kind,color){
  const g=new THREE.Group(),[w,h,l]={car:[1.9,.6,4],bus:[2.6,2.6,10],train:[2.4,2.8,24]}[kind];
  const gloss=c=>new THREE.MeshStandardMaterial({color:new THREE.Color(c).convertSRGBToLinear(),metalness:.45,roughness:.25}),body=gloss(color),glass=gloss(0x6d93ab);
