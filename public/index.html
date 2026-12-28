@@ -1419,12 +1419,52 @@ function build3(g,o){
  if(old[0]<-1.2)limbs.slice(0,2).forEach(l=>l.userData.knee.rotation.x=1.45);
 }
 people3.forEach((g,n)=>{build3(g,variety(n));if(g!==me&&!g.userData.uniform){const a=n%4;g.scale.setScalar(a===0?(n%8?.62:.82):a===3?.94:.96+(n%5)*.025)}});
-// הליכה עם כיפוף ברכיים ומרפקים
+// פרטי פנים תלת־ממדיים: ארובות עיניים, עפעפיים, גבות, לחיים, אף ושפתיים
+people3.forEach((g,n)=>{
+ const sk=tex(SKIN[n%4],skinT,"s"),hr=tex(variety(n).hair,hairT,"h");
+ const detail=(geo,material,sx,sy,sz,x,y,z)=>{const m=part(geo,material,sx,sy,sz,x,y,z,g);m.castShadow=false;m.userData.faceDetail=true;(g.userData.fine||(g.userData.fine=[])).push(m);return m};
+ const dark=mat(0x33251f),lip=mat(0x985e58),white=mat(0xf2eee8),iris=mat(n%3===0?0x526b75:n%3===1?0x4a3426:0x566747),black=mat(0x171719);
+ // לחיים וקו לסת עדין
+ detail(G.ball,sk,.055,.047,.035,-.072,1.713,.083);detail(G.ball,sk,.055,.047,.035,.072,1.713,.083);
+ detail(G.ball,sk,.079,.047,.052,0,1.675,.062);
+ // עיניים שקועות מעט עם קשת עפעף
+ for(const d of[-1,1]){
+  detail(G.ball,dark,.031,.019,.012,d*.043,1.781,.115);
+  detail(G.ball,white,.022,.011,.009,d*.043,1.781,.124);
+  detail(G.ball,iris,.008,.009,.005,d*.043,1.781,.132);
+  detail(G.ball,black,.0038,.005,.003,d*.043,1.781,.136);
+  detail(G.ball,sk,.027,.006,.009,d*.043,1.792,.12);
+  detail(G.ball,hr,.031,.007,.008,d*.043,1.802,.118);
+  // נחיריים וכנפי אף
+  detail(G.ball,sk,.012,.012,.012,d*.012,1.733,.143);
+  detail(G.ball,dark,.0035,.0025,.002,d*.009,1.729,.153);
+ }
+ // גשר אף, קצה אף, שפתיים וקמט עדין
+ detail(G.ball,sk,.012,.035,.014,0,1.755,.126);
+ detail(G.ball,sk,.016,.012,.016,0,1.733,.143);
+ detail(G.ball,lip,.022,.004,.006,0,1.704,.119);
+ detail(G.ball,lip,.018,.003,.005,0,1.697,.118);
+ detail(G.ball,sk,.032,.009,.009,0,1.687,.105);
+ // אוזניים עם קפל פנימי
+ for(const d of[-1,1]){detail(G.ball,sk,.018,.031,.018,d*.119,1.755,.005);detail(G.ball,lip,.004,.016,.004,d*.13,1.755,.018)}
+ // קמטי הבעה קלים אצל דמויות מבוגרות
+ if(n%4===3){for(const d of[-1,1]){detail(G.ball,dark,.018,.002,.002,d*.065,1.758,.119);detail(G.ball,sk,.025,.003,.003,d*.066,1.704,.105)}}
+ g.userData.walkTorso=g.children[0]||null;g.userData.walkHead=g.children[8]||null;
+ if(g.userData.walkTorso)g.userData.walkTorso.userData.walkBaseY=g.userData.walkTorso.position.y;
+ if(g.userData.walkHead)g.userData.walkHead.userData.walkBaseY=g.userData.walkHead.position.y;
+});
+// הליכה עם כיפוף ברכיים ומרפקים ותנועת משקל טבעית
+
 walk=function(g,t,amt){const L=g.userData.limbs,s=Math.sin(t),c=Math.cos(t),a=Math.min(1,amt/.6);
- L[0].rotation.x=s*.55*a;L[1].rotation.x=-s*.55*a;L[2].rotation.x=-s*.42*a;L[3].rotation.x=s*.42*a;
- if(!L[0].userData.knee)return;
- L[0].userData.knee.rotation.x=(Math.max(0,-c)*1.05+.04)*a;L[1].userData.knee.rotation.x=(Math.max(0,c)*1.05+.04)*a;
- L[2].userData.elbow.rotation.x=-.15-(.25+Math.max(0,s)*.35)*a;L[3].userData.elbow.rotation.x=-.15-(.25+Math.max(0,-s)*.35)*a};
+ if(!L||L.length<4)return;
+ // רגליים וזרועות נעות בניגודיות, עם כיפוף ברכיים ומרפקים
+ L[0].rotation.x=s*.58*a;L[1].rotation.x=-s*.58*a;L[2].rotation.x=-s*.46*a;L[3].rotation.x=s*.46*a;
+ if(L[0].userData.knee){L[0].userData.knee.rotation.x=Math.max(0,-c)*1.12*a;L[1].userData.knee.rotation.x=Math.max(0,c)*1.12*a;
+  L[2].userData.elbow.rotation.x=-.12-(.22+Math.max(0,s)*.32)*a;L[3].userData.elbow.rotation.x=-.12-(.22+Math.max(0,-s)*.32)*a;}
+ const torso=g.userData.walkTorso,head=g.userData.walkHead;
+ if(torso){torso.position.y=(torso.userData.walkBaseY||.98)+Math.abs(s)*.018*a;torso.rotation.z=c*.025*a;}
+ if(head){head.position.y=(head.userData.walkBaseY||1.76)+Math.abs(s)*.012*a;head.rotation.z=-c*.012*a;}
+};
 const prev=extra;extra=(dt,t)=>{prev(dt,t);
  if(me.visible&&mode==="walk"&&Math.abs(speed)>.3)me.position.y+=Math.abs(Math.cos(phase))*.035;
  if(frame%20===0)for(const g of people3){const near=C.position.distanceTo(g.position)<18;for(const m of g.userData.fine)m.visible=near}
