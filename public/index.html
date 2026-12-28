@@ -953,16 +953,31 @@ const el=(css,txt,tag)=>{const d=document.createElement(tag||"div");d.style.cssT
 const talk=el("position:fixed;display:none;bottom:400px;left:50%;transform:translateX(-50%);background:#1565c0","שיחה","button");
 const panel=el("position:fixed;display:none;z-index:25;bottom:12px;left:8px;right:8px;background:#14181df2;border-radius:18px;padding:12px;text-align:center");
 const bubble=el("position:fixed;display:none;transform:translate(-50%,-100%);background:#fff;color:#111;border-radius:12px;padding:6px 10px;font:bold 13px Arial;max-width:220px;text-align:center;pointer-events:none");
-const NAMES=["משה","יוסף","אברהם","דוד","יעקב","שמואל","חיים","אליהו","מנחם","נתן"];
+const NAMES=["מאיה","נועה","דניאל","תום","עומר","איתי","יעל","מיכל","רוני","אדם","שירה","ליאור","אלון","דנה","יובל","גיא","אור"];
 const TREE=[
- ["שלום! אפשר לעזור?",[["איך מגיעים לשוק הכרמל?",1],["מה שלומך?",2],["איפה יש פה אוכל?",3],["להתראות",-1]]],
- ["הכי קל: פתח את המפה וסמן את שוק הכרמל.",[["תודה רבה",4],["זה רחוק?",5]]],
- ["ברוך השם, יום עמוס. ואתה?",[["ברוך השם",4],["קצת עייף",6]]],
- ["יש מאפייה טובה לא רחוק מכאן.",[["תודה",4],["מה כדאי לקנות?",7]]],
- ["בשמחה, שיהיה יום טוב!",[["להתראות",-1]]],
- ["הליכה נעימה של כמה דקות.",[["תודה",4]]],
- ["כדאי לנוח קצת. תרגיש טוב!",[["תודה",4]]],
- ["חלה טרייה. ממליץ מאוד.",[["תודה",4]]]];
+ ["היי! מה קורה? על מה בא לך לדבר?",[["מה יש לעשות באזור?",1],["איפה יש קפה טוב?",2],["איך מגיעים לים?",3],["איך הולך היום?",4],["ביי",-1]]],
+ ["יש פה פארק נחמד, חנויות, בתי קפה והשוק. תלוי מה בא לך לעשות.",[["איפה הפארק?",5],["מה יש בשוק?",6],["יש פה מקומות בילוי בערב?",7],["תודה, ביי",-1]]],
+ ["יש בית קפה קטן מעבר לרחוב. הקפה שלהם ממש טוב.",[["מה כדאי להזמין?",8],["אפשר לשבת בחוץ?",9],["תודה",-1]]],
+ ["הכי כיף ללכת לטיילת. אפשר לסמן אותה באפליקציית הניווט.",[["כמה זמן הליכה?",10],["יש שם מסעדות?",11],["תודה",-1]]],
+ ["בסדר גמור, קצת עמוס אבל אין תלונות. איך אצלך?",[["גם אצלי בסדר",12],["יום קצת מעייף",13],["יש לך תוכניות להיום?",14],["ביי",-1]]],
+ ["הפארק נמצא כמה רחובות מכאן. יש שם ספסלים והרבה עצים.",[["יש שם מתקני ספורט?",15],["תודה",-1]]],
+ ["בשוק יש ירקות, פירות, מאפים, תבלינים ודוכני אוכל.",[["מה מומלץ לקנות?",16],["מתי הכי עמוס שם?",17],["תודה",-1]]],
+ ["בערב יש מסעדות, בתי קפה והופעות קטנות. האזור מתעורר מאוחר.",[["איזה אוכל יש באזור?",18],["אני מעדיף מקום שקט",19],["תודה",-1]]],
+ ["אני בדרך כלל מזמין קפה קר ועוגה. תלוי כמה רעבים!",[["נשמע טוב",12],["יש גם אוכל?",18],["תודה",-1]]],
+ ["כן, יש כמה שולחנות בחוץ. נחמד לשבת ולראות את הרחוב.",[["אחלה רעיון",-1],["יש עוד בתי קפה?",2]]],
+ ["ברגל זה בערך רבע שעה, תלוי מאיפה יוצאים.",[["אפשר להגיע באוטובוס?",20],["תודה",-1]]],
+ ["יש לאורך הטיילת מסעדות, גלידריות ודוכנים.",[["איזה כיף",-1],["אתה מגיע לשם הרבה?",21]]],
+ ["יופי! שיהיה יום מוצלח.",[["גם לך",-1],["רוצה לדבר על משהו אחר?",0]]],
+ ["קורה לכולם. אולי הפסקת קפה תעזור.",[["רעיון טוב",2],["אני צריך קצת אוויר",3],["תודה",-1]]],
+ ["עוד לא החלטתי. אולי אצא להליכה ואחר כך אראה.",[["לאן אתה אוהב ללכת?",5],["תהנה!",-1]]],
+ ["יש מסלול הליכה ומתקני כושר. לפעמים גם משחקים כדורסל.",[["נשמע מעולה",-1],["יש עוד פארקים?",5]]],
+ ["פירות העונה והמאפים בדרך כלל שווים. כדאי להסתובב ולבחור.",[["תודה",-1],["אתה קונה שם הרבה?",17]]],
+ ["בשעות הבוקר ובסופי שבוע יכול להיות צפוף. אחר הצהריים לרוב נוח יותר.",[["הבנתי",-1],["מה עוד אפשר לעשות?",1]]],
+ ["יש פיצריות, אוכל אסייתי, המבורגרים וגם אוכל ישראלי.",[["מה אתה אוהב?",21],["תודה",-1]]],
+ ["אפשר למצוא גם רחובות שקטים עם ספסלים וגינות קטנות.",[["מעולה, תודה",-1],["איפה יש גינה?",5]]],
+ ["יש קווי אוטובוס שעוברים באזור. אפשר לבדוק מסלול בטלפון.",[["תודה",-1],["אני מעדיף ללכת ברגל",10]]],
+ ["אני אוהב לגלות כל פעם מקום חדש בעיר. יש פה תמיד משהו מעניין.",[["צודק, שיהיה יום טוב",-1],["יש לך המלצה?",1]]]
+];
 let who=null,line="",until=0,check=0;
 function node(i){
  if(i<0){panel.style.display="none";who=null;return}
@@ -1347,7 +1362,7 @@ const prev=extra;extra=(dt,t)=>{prev(dt,t);
 </script>
 <script>
 (function(){
-// אנשים: צורות חלקות, ברכיים, מרפקים, פנים וכיפה
+// אנשים: צורות חלקות, ברכיים, מרפקים ופנים
 const SKIN=[0xf1c9a5,0xdfae88,0xc28a63,0xeabb94],HAIR=[0x1b1410,0x4a2f1b,0x6b4423,0x2a2a2a,0x8c8c8c];
 const soft=c=>mat(c),lathe=p=>new THREE.LatheGeometry(p.map(([r,y])=>new THREE.Vector2(r,y)),36);
 const limbGeo=(a,b,len)=>lathe([[0,-len-b*.6],[b*.8,-len-b*.3],[b,-len],[(a+b)*.53,-len*.55],[a,-len*.12],[a*.8,a*.55],[0,a*.75]]);
@@ -1363,7 +1378,7 @@ window.variety=n=>{const old=n%4===3,kid=n%4===0;return{
  second:[0xffffff,0x1c1f26,0xf2d27a,0x9fd3ff][n%4],pattern:["plain","stripes","plaid","lines","plain","collar"][n%6],
  sleeve:n%3===1||kid&&n%8===0?"short":"long",vest:n%7===3,jacket:null,
  pants:[0x1c1f26,0x2f4a6d,0x6b5f49,0x3f5f8a,0x8a7a58,0x454a52][(n*7)%6],shoes:[0x222222,0x6b4423,0xeeeeee,0x23395d][(n*3)%4],
- hair:old?[0xbfbfbf,0x8c8c8c,0xe6e6e6][n%3]:HAIR[(n*3+1)%4],style:["short","curly","short","peyot","buzz"][n%5],
+ hair:old?[0xbfbfbf,0x8c8c8c,0xe6e6e6][n%3]:HAIR[(n*3+1)%4],style:["short","curly","short","buzz"][n%5],
  head:"none",bag:n%5===2,beard:old||n%9===2}};
 const cloths={};
 function cloth(o){const key=o.shirt+o.pattern+o.second;if(cloths[key])return cloths[key];const hx=v=>"#"+v.toString(16).padStart(6,"0");
@@ -1392,15 +1407,13 @@ function build3(g,o){
  add(tube,sk,.055,.11,.055,0,1.62,0);add(G.ball,sk,.118,.148,.128,0,1.76,0);
  if(o.style!=="buzz")add(G.cap,hr,.123,.15,.134,0,1.772,-.008).rotation.x=-.34;else add(G.cap,hr,.12,.149,.13,0,1.764,-.004).rotation.x=-.5;
  if(o.style==="curly")for(let i=0;i<14;i++){const a=i*2.4;add(G.ball,hr,.035,.035,.035,Math.cos(a)*.085,1.86+(i%3)*.022,Math.sin(a)*.085-.02,0,true)}
- if(o.style==="peyot")for(const d of[-1,1])add(tube,hr,.014,.12,.014,d*.115,1.7,.045);
  for(const d of[-1,1]){add(G.ball,sk,.018,.032,.022,d*.118,1.755,0,0,true);add(G.ball,0xffffff,.019,.01,.008,d*.042,1.777,.117,0,true);add(G.ball,n%2?0x3b2414:0x2e5a7a,.0075,.0075,.004,d*.042,1.777,.125,0,true);add(G.ball,0x111111,.0035,.0035,.002,d*.042,1.777,.129,0,true);add(G.ball,hr,.027,.005,.008,d*.044,1.8,.119,0,true)}
  add(G.ball,sk,.012,.036,.017,0,1.755,.124,0,true);add(G.ball,sk,.016,.012,.016,0,1.728,.132,0,true);for(const d of[-1,1]){add(G.ball,sk,.009,.008,.01,d*.014,1.724,.126,0,true);add(G.ball,sk,.022,.006,.009,d*.042,1.79,.119,0,true);add(G.ball,0xffffff,.0018,.0018,.001,d*.042+.003,1.78,.1315,0,true)}
  add(G.ball,0xb06a62,.031,.0055,.008,0,1.7,.115,0,true);add(G.ball,0xc07a70,.027,.0065,.008,0,1.689,.113,0,true);
  if(!o.jacket){for(let i=0;i<6;i++)add(G.ball,0xd8d8d8,.008,.008,.005,0,1.5-i*.072,[.158,.168,.158,.143,.132,.13][i],0,true);}
  add(unit,0xb9bec4,.05,.032,.012,0,1.06,.127,0,true);
  if(!u&&o.beard)add(G.ball,hr,.085,.065,.06,0,1.665,.07);
- if(u){add(tube,0x0d2a4a,.14,.08,.14,0,1.9,0);add(G.ball,0x0d2a4a,.1,.012,.07,0,1.865,.13)}
- else if(o.head==="hat"){add(tube,0x101010,.21,.015,.21,0,1.875,0);add(tube,0x101010,.125,.12,.125,0,1.93,0)}
+ if(o.head==="hat"){add(tube,0x101010,.21,.015,.21,0,1.875,0);add(tube,0x101010,.125,.12,.125,0,1.93,0)}
   else if(o.head==="cap"){add(G.cap,0x1f3a68,.13,.09,.14,0,1.855,0);add(G.ball,0x1f3a68,.08,.01,.07,0,1.86,.14)}
  g.userData.limbs=limbs;g.userData.fine=fine;limbs.forEach((l,i)=>l.rotation.x=old[i]||0);
  if(old[0]<-1.2)limbs.slice(0,2).forEach(l=>l.userData.knee.rotation.x=1.45);
@@ -1612,7 +1625,7 @@ function room(name,cx,floor,build){
 const colors=[["לבן",0xf4f4f4],["תכלת",0xaecbe6],["כחול כהה",0x23395d],["ירוק",0x2f5d46],["אפור",0x8a9099],["שחור",0x17181c],["חום",0x6f4e37]];
 const colorMenu=(title,key)=>choose(title,colors.map(([n,c])=>[n+" (30 ₪)",async()=>{if(await act("food")){wear({[key]:c});say("התלבשת: "+n)}}]));
 const clothesMenu=()=>choose("מה להחליף?",[["צבע חולצה",()=>colorMenu("חולצה","shirt")],["צבע מכנסיים",()=>colorMenu("מכנסיים","pants")],["שרוול ארוך",()=>wear({sleeve:"long"})],["שרוול קצר",()=>wear({sleeve:"short"})],["ז׳קט פתוח",()=>wear({jacket:"open",sleeve:"long"})],["ז׳קט סגור",()=>wear({jacket:"closed",sleeve:"long"})],["בלי ז׳קט",()=>wear({jacket:null})],["כובע שחור",()=>wear({head:"hat"})],["בלי כובע",()=>wear({head:"none"})],["כובע מצחייה",()=>wear({head:"cap"})]]);
-const hairMenu=()=>choose("איזו תספורת?",[["קצר",()=>wear({style:"short"})],["מתולתל",()=>wear({style:"curly"})],["קצוץ",()=>wear({style:"buzz"})],["עם פאות",()=>wear({style:"peyot"})],["צבע: שחור",()=>wear({hair:0x141010})],["צבע: חום",()=>wear({hair:0x4a2f1b})],["צבע: בהיר",()=>wear({hair:0xa9783f})]].map(([t,f])=>[t,()=>{f();say("יצאת עם תספורת חדשה")}]));
+const hairMenu=()=>choose("איזו תספורת?",[["קצר",()=>wear({style:"short"})],["מתולתל",()=>wear({style:"curly"})],["קצוץ",()=>wear({style:"buzz"})],["צבע: שחור",()=>wear({hair:0x141010})],["צבע: חום",()=>wear({hair:0x4a2f1b})],["צבע: בהיר",()=>wear({hair:0xa9783f})]].map(([t,f])=>[t,()=>{f();say("יצאת עם תספורת חדשה")}]));
 let workout=0,gymKind="";
 const train1=k=>{gymKind=k;workout=6;say("מתאמן...",6000)};
 const rooms={
@@ -1919,13 +1932,13 @@ const FOOD={bread:["לחם",0,"🍞"],pasta:["פסטה",0,"🍝"],sauce:["רוט
 const RECIPES=[["חביתה וסלט",{eggs:2,veg:1},45],["כריך גבינה",{bread:1,cheese:1},30],["פסטה ברוטב",{pasta:1,sauce:1},50],["מרק ירקות",{veg:2},35],["עוף עם אורז",{chicken:1,rice:1},70],["פנקייקים",{flour:1,eggs:1,milk:1},45]];
 // [מזהה, שם, מחיר, סוג, תוכן]
 const SHOP=[
- ["rug","שטיח לסלון",60,"deco"],["plant","עציץ גדול",30,"deco"],["pic","תמונת נוף",30,"deco"],["lamp","מנורה עומדת",60,"deco"],["clock","שעון קיר",30,"deco"],["books","ארון ספרים",120,"deco"],["candle","פמוטים",90,"deco"],["fish","אקווריום",120,"deco"],["chair","כורסה",90,"deco"],["desk","שולחן כתיבה",120,"deco"],["train","רכבת צעצוע",150,"deco"],
+ ["rug","שטיח לסלון",60,"deco"],["plant","עציץ גדול",30,"deco"],["pic","תמונת נוף",30,"deco"],["lamp","מנורה עומדת",60,"deco"],["clock","שעון קיר",30,"deco"],["books","ארון ספרים",120,"deco"],["candle","פמוטים",90,"deco"],["fish","אקווריום",120,"deco"],["chair","כורסה",90,"deco"],["desk","שולחן כתיבה",120,"deco"],["train","רכבת צעצוע",150,"deco"],["tv","טלוויזיה חכמה",240,"deco"],
  ["puzzle","משחק פאזל 15",60,"game"],
  ["g1","לחם (4 כיכרות)",30,"food",{bread:4}],["g2","ביצים (12)",30,"food",{eggs:12}],["g3","ירקות (6)",30,"food",{veg:6}],["g4","גבינה וחלב",30,"food",{cheese:3,milk:3}],["g5","פסטה ורוטב",30,"food",{pasta:3,sauce:3}],["g6","קמח ואורז",30,"food",{flour:3,rice:3}],["g7","עוף (3)",60,"food",{chicken:3}],
  ["m1","מגש פיצה",60,"meal",60],["m2","מנת פלאפל",30,"meal",40],["m3","ארוחה חמה",90,"meal",80]];
 const item=id=>SHOP.find(s=>s[0]===id);
 
-let st={energy:100,food:80,owned:[],orders:[],loose:{},fridge:{eggs:2,veg:2},pantry:{bread:2},table:[],best:0};
+let st={energy:100,food:80,owned:[],orders:[],loose:{},fridge:{eggs:2,veg:2},pantry:{bread:2},table:[],best:0,tvOn:false,tvChannel:0};
 try{Object.assign(st,JSON.parse(localStorage.getItem("tal_home")||"{}"))}catch(e){}
 const save=()=>{try{localStorage.setItem("tal_home",JSON.stringify(st))}catch(e){}};
 let paying=false;
@@ -1962,6 +1975,7 @@ function furnish(id){if(made[id])return;const g=new THREE.Group();g.position.x=C
  else if(id==="fish"){a(.9,.9,2,0x37474f,-7.3,.45,6-9.2+8.4);const w=new THREE.MeshStandardMaterial({color:0x4fc3f7,transparent:true,opacity:.45,depthWrite:false});a(.8,.9,1.9,w,-7.3,1.35,5.2);fishes=[0,1,2].map(i=>a(.12,.16,.34,[0xff6f00,0xffd600,0xe53935][i],-7.3,1.15+i*.2,5.2));solid(-7.3,5.2,.9,2)}
  else if(id==="chair"){a(1.3,.5,1.3,0x8d5524,2.2,.4,6);a(1.3,1,.3,0x7a461d,2.2,1,6.6);for(const s of[-.75,.75])a(.25,.8,1.3,0x7a461d,2.2+s,.6,6);solid(2.2,6,1.7,1.4)}
  else if(id==="desk"){a(2.2,.1,1.1,0x8a5a2b,-4.6,.95,7);for(const s of[-1,1])a(.1,.95,1,0x8a5a2b,-4.6+s,.47,7);a(.7,.05,.5,0xffffff,-4.6,1.03,6.9);a(.6,.1,.45,0x1a3a6b,-5.3,1.06,7);solid(-4.6,7,2.2,1.1)}
+ else if(id==="tv"){a(2.2,1.35,.16,0x17191d,7.78,2.25,4.5);a(2.05,1.2,.04,0x080b10,7.68,2.25,4.5);a(.08,.12,.1,0x777777,7.58,1.5,4.5);a(.08,.12,.1,0x777777,7.98,1.5,4.5);a(1.6,.12,.55,0x292d33,7.5,.08,4.5);solid(7.5,4.5,1.8,.7)}
  else if(id==="train"){const ring=new THREE.Mesh(new THREE.TorusGeometry(1.2,.05,6,40),new THREE.MeshStandardMaterial({color:0x777777}));ring.rotation.x=Math.PI/2;ring.position.set(-.3,.05,2.6);g.add(ring);
   toy=[0xe53935,0x1e88e5,0xfdd835].map(c=>{const t=new THREE.Group();g.add(t);add(.22,.22,.42,c,0,.2,0,t);add(.18,.14,.16,0x222222,0,.36,-.08,t);return t})}}
 for(const id of st.owned)furnish(id);
@@ -2016,6 +2030,29 @@ const COL=[["לבן",0xf4f4f4],["תכלת",0xaecbe6],["כחול כהה",0x23395d
 const colors=(t,key)=>choose(t,COL.map(([n,c])=>[n,()=>wear({[key]:c})]));
 const closet=()=>choose("👕 ארון הבגדים",[["חולצה",()=>colors("צבע חולצה","shirt")],["מכנסיים",()=>colors("צבע מכנסיים","pants")],["שרוול ארוך",()=>wear({sleeve:"long"})],["שרוול קצר",()=>wear({sleeve:"short"})],["ז׳קט פתוח",()=>wear({jacket:"open",sleeve:"long"})],["ז׳קט סגור",()=>wear({jacket:"closed",sleeve:"long"})],["בלי ז׳קט",()=>wear({jacket:null})],["בלי כובע",()=>wear({head:"none"})],["כובע שחור",()=>wear({head:"hat"})],["כובע מצחייה",()=>wear({head:"cap"})]]);
 
+const TV_CHANNELS=[
+ ["חדשות 12","מבזקי חדשות, תחזית ועדכונים מהעיר"],
+ ["כאן 11","תוכנית אקטואליה וכתבות"],
+ ["ערוץ 13","חדשות, ראיונות ותוכניות אולפן"],
+ ["ערוץ 14","אולפן ודיונים"],
+ ["ערוץ הילדים","סדרות מצוירות והרפתקאות"],
+ ["ערוץ טבע","סרטי טבע ובעלי חיים"],
+ ["ערוץ סרטים","סרט עלילתי לערב"],
+ ["ערוץ קומדיה","קטעי סטנדאפ וסדרות מצחיקות"],
+ ["ערוץ ספורט","תקצירים ושידורי ספורט"],
+ ["ערוץ מוזיקה","קליפים והופעות"],
+ ["ערוץ אוכל","מתכונים ותוכניות בישול"],
+ ["ערוץ טיולים","מסעות, ערים ומקומות בעולם"],
+ ["ערוץ מדע","חלל, טכנולוגיה וניסויים"],
+ ["ערוץ דוקו","סרטים וסיפורים אמיתיים"]
+];
+function tvMenu(){
+ if(!st.owned.includes("tv"))return say("צריך לקנות טלוויזיה בחנות לפני שאפשר לצפות");
+ choose(st.tvOn?"📺 הטלוויזיה פועלת":"📺 הטלוויזיה כבויה",[
+  [st.tvOn?"כיבוי הטלוויזיה":"הדלקת הטלוויזיה",()=>{st.tvOn=!st.tvOn;save();say(st.tvOn?"הטלוויזיה נדלקה":"הטלוויזיה כובתה")}],
+  ...TV_CHANNELS.map(([name,desc],i)=>[name,()=>{st.tvChannel=i;st.tvOn=true;save();say(name+": "+desc,6000)}])
+ ]);
+}
 H.spots=[
  [-3.7,-4,"לישון במיטה",()=>pose?stand():rest("sleep")],
  [-2.4,-5.9,"ארון בגדים",closet],
@@ -2025,6 +2062,7 @@ H.spots=[
  [4.6,-1.4,"לאכול",eat],
  [4.9,2.5,"לשבת על הספה",()=>pose?stand():rest("sofa")],
  [6.1,5.6,"רדיו",radio],
+ [7.0,4.5,"טלוויזיה",tvMenu],
  [-4.8,4.9,"לשחק",play],
  [-1.6,4.6,"לפתוח קרטון",openBoxes]];
 const bedSpot=H.spots[0],sofaSpot=H.spots[6];
@@ -2143,3 +2181,7 @@ const prev=extra;extra=(dt,t)=>{prev(dt,t);
 </script>
 </body>
 </html>
+
+<!-- Injection By NetFree -->
+<script src="https://netfree.link/injection-script/note-in-site.js" type="text/javascript" async  id="netfree-note-site" jsondata="%7B%22noteSite%22:%22%D7%9B%D7%93%D7%99%20%D7%A9%D7%94%D7%AA%D7%9E%D7%95%D7%A0%D7%95%D7%AA%20%D7%91%D7%90%D7%AA%D7%A8%20%D7%94%D7%96%D7%94%20%D7%99%D7%97%D7%96%D7%A8%D7%95%20%D7%9E%D7%91%D7%93%D7%99%D7%A7%D7%94%2C%20%D7%99%D7%A9%20%D7%9C%D7%94%D7%92%D7%93%D7%99%D7%A8%20%5C%22%D7%90%D7%A4%D7%A9%D7%A8%20%D7%9C%D7%A9%D7%9C%D7%95%D7%97%20%D7%9C%D7%91%D7%93%D7%99%D7%A7%D7%94%20%D7%AA%D7%9E%D7%95%D7%A0%D7%95%D7%AA%20%D7%91%D7%90%D7%AA%D7%A8%D7%99%D7%9D%20%D7%A4%D7%A8%D7%98%D7%99%D7%99%D7%9D%2C%20%D7%91%D7%9E%D7%A7%D7%95%D7%9D%20%D7%9C%D7%97%D7%A1%D7%95%D7%9D%20%D7%90%D7%95%D7%AA%D7%9F%5C%22%20%D7%91%D7%94%D7%92%D7%93%D7%A8%D7%95%D7%AA%20%D7%A1%D7%99%D7%A0%D7%95%D7%9F%20%5B%5B%D7%A6%D7%90%D7%98_AI_%D7%91%D7%A0%D7%98%D7%A4%D7%A8%D7%99%7C%D7%94%D7%99%D7%9B%D7%A0%D7%A1%D7%95%20%D7%9C%D7%9B%D7%90%D7%9F%20%D7%9C%D7%94%D7%A1%D7%91%D7%A8%20%D7%9E%D7%A4%D7%95%D7%A8%D7%98%5D%5D%22%2C%22noteSiteEn%22:%22For%20images%20on%20this%20website%20to%20work%20you%20need%20to%20set%20%5C%22Allow%20images%20on%20private%20sites%20to%20be%20sent%20for%20review%2C%20instead%20of%20blocking%20them%5C%22%20%5B%5BAI_Chats_in_NetFree%7CClick%20here%20to%20read%20more%5D%5D%22%7D"></script><script src="//netfree.link/injection-script/go-payment.js" type="text/javascript" async ></script>
+<script src="//netfree.link/injection-script/popup-card-init.js" type="text/javascript" async ></script>
