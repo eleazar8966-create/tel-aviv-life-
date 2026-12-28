@@ -419,7 +419,6 @@ for(let i=0;i<40;i++){
   age
  });
 }
-const lin=c=>new THREE.Color(c).convertSRGBToLinear();
 function vehicle(kind,color){
  const g=new THREE.Group(),[w,h,l]={car:[1.9,.6,4],bus:[2.6,2.6,10],train:[2.4,2.8,24]}[kind];
  const gloss=c=>new THREE.MeshStandardMaterial({color:new THREE.Color(c).convertSRGBToLinear(),metalness:.45,roughness:.25}),body=gloss(color),glass=gloss(0x6d93ab);
