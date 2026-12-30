@@ -183,7 +183,7 @@ const WEATHER=["בהיר","מעונן","גשום"];let weather=0,clockW=0,clockD
 let hour=8,extra=()=>{},blocks=()=>false,camA=0;
 const streets=[],polys=[];
 let real=false,realHit=()=>false;
-const hit=(x,z,r)=>real&&!inside?realHit(x,z,r):(!inside&&r>=.4&&blocks(x,z,r))||(inside?Math.abs(x-inside.cx)>7.6-r||Math.abs(z)>7.6-r||inside.solid.some(b=>Math.abs(x-b[0])<b[2]+r&&Math.abs(z-b[1])<b[3]+r):Math.abs(x)>155||Math.abs(z)>150||solid.some(b=>Math.abs(x-b[0])<b[2]+r&&Math.abs(z-b[1])<b[3]+r));
+const hit=(x,z,r)=>real&&!inside?realHit(x,z,r):(!inside&&r>=.4&&blocks(x,z,r))||(inside?x-inside.cx>(inside.hr||7.6)-r||inside.cx-x>(inside.hl||7.6)-r||Math.abs(z)>(inside.hz||7.6)-r||inside.solid.some(b=>Math.abs(x-b[0])<b[2]+r&&Math.abs(z-b[1])<b[3]+r):Math.abs(x)>155||Math.abs(z)>150||solid.some(b=>Math.abs(x-b[0])<b[2]+r&&Math.abs(z-b[1])<b[3]+r));
 
 function human(shirt){
  const g=new THREE.Group();
@@ -571,7 +571,7 @@ function loop(t){
  clockW+=dt;clockD+=dt;if(clockW>90){clockW=0;$("weather").onclick()}if(clockD>240){clockD=0;$("time").onclick()}
  rain.visible=weather===2&&!inside;if(rain.visible){for(let i=1;i<3600;i+=3){dp[i]-=22*dt;if(dp[i]<0)dp[i]+=25}drops.attributes.position.needsUpdate=true;rain.position.set(x,0,z)}
  $("mini").style.display=inside?"none":"block";
- if(inside){C.position.set(Math.max(inside.cx-7,Math.min(inside.cx+7,x-Math.sin(head+look)*4)),4.2,Math.max(-7,Math.min(9,z-Math.cos(head+look)*4)));C.lookAt(x,1.2+pitch*2,z)}
+ if(inside){C.position.set(Math.max(inside.cx-(inside.camx||7),Math.min(inside.cx+(inside.camr||inside.camx||7),x-Math.sin(head+look)*4)),inside.cam||4.2,Math.max(-(inside.hz||8)+1,Math.min((inside.hz||8)+1,z-Math.cos(head+look)*4)));C.lookAt(x,1.2+pitch*2,z)}
  extra(dt,t);R.render(S,C);
 }
 requestAnimationFrame(loop);
@@ -1148,9 +1148,9 @@ const sign2=document.createElement("div");sign2.style.cssText="position:fixed;di
 function pose(o){const q=o.q,i=o.dir>0?o.i:q.length-2-o.i,a=q[o.dir>0?i:i+1],b=q[o.dir>0?i+1:i],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;
  return[a[0]+dx*o.t-dz/l*1.9,a[1]+dz*o.t+dx/l*1.9,dx/l,dz/l,l]}
 const clearOf=(o,px,pz,d)=>traffic.every(u=>u===o||!u.g.visible||Math.hypot(u.g.position.x-px,u.g.position.z-pz)>d);
-function spawn(o){const c=nearby(110).filter(q=>q.length>1);if(!c.length)return false;
+function spawn(o){const F=window.FOCUS?FOCUS():[x,z],c=streets.filter(q=>q.length>1&&q.some(p=>Math.hypot(p[0]-F[0],p[1]-F[1])<110));if(!c.length)return false;
  for(let n=0;n<25;n++){o.q=pick(c);o.dir=Math.random()<.5?1:-1;o.i=Math.floor(Math.random()*(o.q.length-1));o.t=Math.random();
-  const[px,pz]=pose(o),d=Math.hypot(px-x,pz-z);if(d>35&&d<110&&clearOf(o,px,pz,15)){o.stuck=0;o.g.position.set(px,0,pz);o.g.visible=true;return true}}
+  const[px,pz]=pose(o),d=Math.hypot(px-F[0],pz-F[1]);if(d>(inside?10:35)&&d<110&&clearOf(o,px,pz,15)){o.stuck=0;o.g.position.set(px,0,pz);o.g.visible=true;return true}}
  o.q=null;return false}
 // בסוף רחוב ממשיכים לרחוב שמחובר אליו
 function onward(o){const end=o.dir>0?o.q[o.q.length-1]:o.q[0],next=[];
@@ -1158,14 +1158,14 @@ function onward(o){const end=o.dir>0?o.q[o.q.length-1]:o.q[0],next=[];
  if(!next.length){o.q=null;return}[o.q,o.dir]=pick(next);o.i=0;o.t=0}
 function drive(dt){
  traffic.forEach((o,n)=>{
-  if(!o.q||Math.hypot(o.g.position.x-x,o.g.position.z-z)>140){o.g.visible=false;if(!spawn(o))return}
+  const F=window.FOCUS?FOCUS():[x,z];if(!o.q||Math.hypot(o.g.position.x-F[0],o.g.position.z-F[1])>140){o.g.visible=false;if(!spawn(o))return}
   const[px,pz,dx,dz,l]=pose(o),long=o.long||8;
   const ahead=(a,b,d,w)=>{const f=(a-px)*dx+(b-pz)*dz;return f>0&&f<d&&Math.abs((a-px)*dz-(b-pz)*dx)<w};
   const red=redAhead(px,pz,dx,dz,9),person=ahead(x,z,7,2)||people.some(p=>p.g.visible&&ahead(p.g.position.x,p.g.position.z,5,1.6));
   const car=traffic.some((u,m)=>{if(u===o||!u.g.visible)return false;const ux=u.g.position.x,uz=u.g.position.z;
     if(ahead(ux,uz,Math.max(long,u.long||8),2.2))return true;
     return m<n&&Math.hypot(ux-px-dx*4,uz-pz-dz*4)<3.5}) // בצומת: אחד נותן לשני לעבור
-   ||parked.some(u=>u.g.visible&&ahead(u.p[0],u.p[1],6,1.7))||(mode!=="car"&&ahead(carX,carZ,6,1.7));
+   ||parked.some(u=>u.g.visible&&ahead(u.p[0],u.p[1],6,1.7))||(mode!=="car"&&ahead(carX,carZ,6,1.7))||(window.RIDEV&&ahead(RIDEV[0],RIDEV[1],12,2.4))||(window.LIVEBUS&&[...LIVEBUS.values()].some(b=>b.visible&&ahead(b.position.x,b.position.z,11,2.4)));
   if(!red&&!person&&!car){o.stuck=0;o.t+=o.v*dt/l;while(o.q&&o.t>=1){o.t-=1;if(++o.i>=o.q.length-1){onward(o)}}if(!o.q){o.g.visible=false;return}}
   else if(!red)o.stuck=(o.stuck||0)+dt;
   // רכב שנתקע זמן רב מוחלף ברכב אחר במקום פנוי
@@ -1176,7 +1176,7 @@ function drive(dt){
 [["משטרה",0x1a237e,0x2979ff],["אמבולנס",0xf5f5f5,0xff1744]].forEach(([name,c,l])=>{const g=model("car",c);box(1,.2,.4,l,0,1.75,-.3,g);g.visible=false;traffic.push({g,q:null,v:10})});
 const oldBlocks=blocks;blocks=(nx,nz,r)=>oldBlocks(nx,nz,r)||(real&&traffic.some(o=>{const p=o.g.position,d=Math.hypot(nx-p.x,nz-p.z);return o.g.visible&&d<r+1.4&&d<Math.hypot(x-p.x,z-p.z)}));
 let choice=null;
-window.PARKED=parked;window.TRAFFIC=traffic;window.LIGHTS=lights;
+window.PARKED=parked;window.TRAFFIC=traffic;window.LIGHTS=lights;window.REDAHEAD=redAhead;
 const solidHit=realHit;realHit=(px,pz,r)=>{if(solidHit(px,pz,r))return true;if(r<.4)return false;
  const closer=(q,d)=>{const n=Math.hypot(px-q.x,pz-q.z);return n<d&&n<Math.hypot(x-q.x,z-q.z)},car=mode==="car";
  return people.some(p=>p.g.visible&&closer(p.g.position,car?1.8:.75))||traffic.some(o=>o.g.visible&&closer(o.g.position,car?2.8:1.8))
@@ -1304,11 +1304,11 @@ const plain=use;use=function(){if(inside===train)return say3("יורדים רק 
   if(stop){label="ירידה בתחנת "+ST[at].n;task=()=>{inside=null;mode="walk";x=ST[at].x-5;z=ST[at].z;ticket=false}}else if(frame%60===0&&!note)note="התחנה הבאה: "+ST[at].n+" ("+mmss(20-c)+")"}
  else if(inside===lobby||inside===top){if(Math.hypot(x-inside.cx,z+7)<3){label="קריאה למעלית";task=elevator}}
  else{panel.style.display="none";
-  if(real&&mode==="walk"){if(!doorAt||Math.hypot(x-doorAt[0],z-doorAt[1])>30)doors3();
+  if(real&&mode==="walk"){
    const s=ST.find(s=>x-s.x>-16.8&&x-s.x<1&&Math.abs(z-s.z)<22),d=doorG.find(d=>Math.hypot(x-d.x,z-d.z)<3);
-   if(s&&!ticket){if(x-s.x<-7){label="העברת רב־קו";task=()=>{ticket=true;say3("ביפ! הרב־קו אושר, השער נפתח")}}}
+   if(s&&!ticket){if(Math.hypot(x-s.x+9.4,z-s.z)<3){label="העברת רב־קו";task=()=>RAVKAV(s,()=>{ticket=true})}}
    else if(s){if(s.here){label="עלייה לרכבת";task=()=>{let d_=s.dir,i0=ST.indexOf(s);if(!ST[i0+d_])d_=-d_;const stops=[];for(let k=i0;ST[k];k+=d_)stops.push({n:ST[k].n,p:[ST[k].x-2000,ST[k].z]});ticket=false;window.boardTrain(stops)}}else note="הרכבת בעוד "+mmss(s.wait)}
-   else if(d){label="כניסה לבניין";task=()=>{door=d;lobby.x=d.x;lobby.z=d.z;inside=lobby;x=lobby.cx;z=5;head=Math.PI;look=0}}}}
+   }}
  act2.style.display=label?"block":"none";act2.textContent=label;
  // המצלמה לא נכנסת לתוך הרכבת
  if(!inside)for(const s of ST)if(s.t.visible&&C.position.x>s.x-1.8&&C.position.x<s.x+7&&Math.abs(C.position.z-s.t.position.z)<39&&x<s.x-1.5){C.position.x=s.x-1.8;C.lookAt(x,1.6+pitch*6,z)}
@@ -1728,7 +1728,7 @@ function outside(p){ // מזיז נקודה שבתוך בניין אל החזי�
  const q=polys.find(q=>!q.noDoor&&inP(p[0],p[1],q));if(!q)return p;let best,bd=1e9;
  for(let i=1;i<q.length;i++){const[a,b]=q[i-1],[c,d]=q[i],u=c-a,v=d-b,k=Math.max(0,Math.min(1,((p[0]-a)*u+(p[1]-b)*v)/(u*u+v*v||1))),e=[a+u*k,b+v*k],m=dist(e,p);if(m<bd){bd=m;const l=Math.hypot(u,v)||1;let nx=-v/l,nz=u/l;if(inP(e[0]+nx,e[1]+nz,q)){nx=-nx;nz=-nz}best=[e[0]+nx*1.4,e[1]+nz*1.4]}}return best}
 const inP=(a,b,q)=>{let c=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const[u,v]=q[i],[d,e]=q[j];if(v>b!==e>b&&a<(d-u)*(b-v)/(e-v)+u)c=!c}return c};
-function mark(kind,p,name){const g=new THREE.Group();g.position.set(p[0],0,p[1]);S.add(g);const col={gym:0xe53935,hair:0x1e88e5,clothes:0x8e24aa,home:0x2e7d32}[kind];
+function mark(kind,p,name){if(kind==="home"){marks.push({kind,p,g:new THREE.Group(),name});return}const g=new THREE.Group();g.position.set(p[0],0,p[1]);S.add(g);const col={gym:0xe53935,hair:0x1e88e5,clothes:0x8e24aa,home:0x2e7d32}[kind];
  box(1.8,.06,1.8,col,0,.1,0,g);part(tube,0x555555,.06,3,.06,0,1.5,0,g);box(.9,.5,.1,col,0,3,0,g);sign(name,p[0],3.7,p[1],0,.35);marks.push({kind,p,g,name})}
 function refreshMarks(){markAt=[x,z];
  for(const[n,p,t]of NAV.poi){const k=kindOf(t),w=W(p);if(k&&dist(w,[x,z])<130&&!marks.some(m=>dist(m.p,w)<8||m.name===n))mark(k,outside(w),n)}
@@ -1771,7 +1771,7 @@ const prev=extra;extra=(dt,t)=>{prev(dt,t);
   if(mode==="car"){extraBtn.style.display="block";extraBtn.textContent=inCar?"מבט מבחוץ":"מבט מתוך הרכב";extraBtn.onclick=()=>inCar=!inCar;
    if(inCar){const a=head+look,[sx,sz]=[carX+.42*Math.cos(head)-.35*Math.sin(head),carZ-.42*Math.sin(head)-.35*Math.cos(head)];C.position.set(sx,1.5,sz);C.lookAt(sx+Math.sin(a)*8,1.25+pitch*5,sz+Math.cos(a)*8)}}
   dash.visible=mode==="car"&&inCar;for(const m of glassOf())m.visible=!dash.visible;
-  if(mode==="walk"&&!inside){const m=marks.find(m=>dist(m.p,[x,z])<2.6);if(m){label="כניסה: "+m.name;act2=()=>{const r=rooms[m.kind];r.x=x;r.z=z;inside=r;x=r.cx;z=5;head=Math.PI;look=0;pitch=0}}}
+  if(mode==="walk"&&!inside){const m=marks.find(m=>m.kind!=="home"&&dist(m.p,[x,z])<2.6);if(m){label="כניסה: "+m.name;act2=()=>{const r=rooms[m.kind];r.x=x;r.z=z;inside=r;x=r.cx;z=5;head=Math.PI;look=0;pitch=0}}}
   if(inside&&inside.spots){const d=s=>Math.hypot(x-inside.cx-s[0],z-s[1]),s=inside.spots.filter(s=>d(s)<2).sort((a,b)=>d(a)-d(b))[0];if(s){label=s[2];act2=s[3]}}
   for(const m of marks)m.g.visible=true}
  else if(trip.type==="taxi"){const T=trip;
@@ -1779,7 +1779,7 @@ const prev=extra;extra=(dt,t)=>{prev(dt,t);
    hud.textContent="🚕 המונית בדרך אליך\n"+(T.left>0?"מגיעה בעוד "+mmss(T.left):"המונית כאן");
    if(T.left<=0&&mode==="walk"&&dist([T.model.position.x,T.model.position.z],[x,z])<7){label="כניסה למונית";act2=async()=>{if(!await act("taxi"))return;S.remove(T.model);T.model=null;T.line=road([x-OX,z],T.dest).map(W);T.d=0;T.state="ride";mode="seat";look=0;pitch=0}}
    extraBtn.style.display="block";extraBtn.textContent="ביטול המונית";extraBtn.onclick=()=>endTrip(x,z)}
-  else{const total=len(T.line);T.d=Math.min(total,T.d+11*(T.fast?4:1)*dt);const p=follow(T.line,T.d);ridden(T,p,[-.25,1.62,-.8]);
+  else{const total=len(T.line);T.d=Math.min(total,T.d+GOAHEAD(T,follow(T.line,T.d),11*(T.fast?4:1)*dt,dt));const p=LANE(follow(T.line,T.d));ridden(T,p,[-.25,1.62,-.8]);
    hud.textContent="🚕 בנסיעה ליעד\nנשארו "+Math.round(total-T.d)+" מ׳, עוד "+mmss((total-T.d)/11);
    extraBtn.style.display="block";extraBtn.textContent=T.fast?"מהירות רגילה":"האצת הנסיעה";extraBtn.onclick=()=>T.fast=!T.fast;
    if(T.d>=total){label="יציאה מהמונית";act2=()=>{endTrip(p[0]+Math.cos(p[2])*2,p[1]-Math.sin(p[2])*2);NAV.stop();say("הגעת ליעד")}}}
@@ -1793,8 +1793,8 @@ const prev=extra;extra=(dt,t)=>{prev(dt,t);
    extraBtn.style.display="block";extraBtn.textContent="ביטול";extraBtn.onclick=()=>{endTrip(x,z);NAV.stop()};
    if(d<14&&here&&mode==="walk"){label="עלייה ל"+name;act2=()=>{NAV.stop();let line=[];T.marks=[];for(let k=leg.i;k<leg.j;k++){line=line.concat(L.kind==="bus"?road(L.stops[k].p,L.stops[k+1].p):[L.stops[k].p,L.stops[k+1].p]);T.marks.push(len(line.map(W)))}T.line=line.map(W);S.remove(T.model);T.model=null;T.d=0;T.next=0;T.wait=0;T.state="ride";T.kind=L.kind;mode="seat";look=0;pitch=0}}}
   else{const total=len(T.line);
-   if(T.wait>0)T.wait-=dt;else{T.d=Math.min(total,T.d+SPEED[L.kind]*(T.fast?4:1)*dt);if(T.d>=T.marks[T.next]&&T.next<T.marks.length-1){T.d=T.marks[T.next++];T.wait=L.kind==="train"?8:4;T.check=L.kind==="train"&&T.next===1?6:0}}
-   const p=follow(T.line,T.d),left=leg.j-leg.i-T.next,done=T.d>=total;if(T.check>0)T.check-=dt;ridden(T,p,[0,1.95,-2.6]);
+   if(T.wait>0)T.wait-=dt;else{const step=SPEED[L.kind]*(T.fast?4:1)*dt;T.d=Math.min(total,T.d+(L.kind==="bus"?GOAHEAD(T,follow(T.line,T.d),step,dt):step));if(T.d>=T.marks[T.next]&&T.next<T.marks.length-1){T.d=T.marks[T.next++];T.wait=L.kind==="train"?8:4;T.check=L.kind==="train"&&T.next===1?6:0}}
+   const p=L.kind==="bus"?LANE(follow(T.line,T.d)):follow(T.line,T.d),left=leg.j-leg.i-T.next,done=T.d>=total;if(T.check>0)T.check-=dt;ridden(T,p,[0,1.95,-2.6]);
    hud.textContent=name+(L.to?" לכיוון "+L.to:"")+"\n"+(done?"הגעת! לרדת כאן: "+off.n:"התחנה הבאה: "+L.stops[leg.i+T.next+1].n+"\nעוד "+left+" תחנות, "+mmss((total-T.d)/SPEED[L.kind]+(left-1)*4)+" | לרדת ב"+off.n);
    if(L.kind==="train")railUI(T,leg);
    extraBtn.style.display="block";extraBtn.textContent=T.fast?"מהירות רגילה":"האצת הנסיעה";extraBtn.onclick=()=>T.fast=!T.fast;
@@ -2019,6 +2019,8 @@ const RECIPES=[["חביתה וסלט",{eggs:2,veg:1},45],["כריך גבינה",
 const SHOP=[
  ["rug","שטיח לסלון",60,"deco"],["plant","עציץ גדול",30,"deco"],["pic","תמונת נוף",30,"deco"],["lamp","מנורה עומדת",60,"deco"],["clock","שעון קיר",30,"deco"],["books","ארון ספרים",120,"deco"],["candle","פמוטים",90,"deco"],["fish","אקווריום",120,"deco"],["chair","כורסה",90,"deco"],["desk","שולחן כתיבה",120,"deco"],["train","רכבת צעצוע",150,"deco"],["tv","טלוויזיה חכמה",240,"deco"],
  ["puzzle","משחק פאזל 15",60,"game"],
+ ["coffee","שולחן קפה",60,"deco"],["menorah","חנוכייה",90,"deco"],["kiddush","גביע קידוש",90,"deco"],["mirror","מראה גדולה",60,"deco"],["grand","שעון מטוטלת",150,"deco"],["heater","תנור חימום",90,"deco"],["bench","ספסל",60,"deco"],["sefarim","מדף ספרי קודש",120,"deco"],
+ ["ball","כדור",30,"game"],["plane","מטוס צעצוע",30,"game"],["bear","דובון",30,"game"],["cubes","קוביות",30,"game"],
  ["g1","לחם (4 כיכרות)",30,"food",{bread:4}],["g2","ביצים (12)",30,"food",{eggs:12}],["g3","ירקות (6)",30,"food",{veg:6}],["g4","גבינה וחלב",30,"food",{cheese:3,milk:3}],["g5","פסטה ורוטב",30,"food",{pasta:3,sauce:3}],["g6","קמח ואורז",30,"food",{flour:3,rice:3}],["g7","עוף (3)",60,"food",{chicken:3}],
  ["m1","מגש פיצה",60,"meal",60],["m2","מנת פלאפל",30,"meal",40],["m3","ארוחה חמה",90,"meal",80]];
 const item=id=>SHOP.find(s=>s[0]===id);
@@ -2049,7 +2051,8 @@ for(const k of[-4,0,4])add(.1,1.4,2.2,0x9fdcf5,-7.83,2,k);
 
 // ---------- רהיטים שקונים ----------
 const made={};let toy=null,fishes=[];
-function furnish(id){if(made[id])return;const g=new THREE.Group();g.position.x=CX;S.add(g);made[id]=g;const a=(w,h,d,c,px,py,pz)=>add(w,h,d,c,px,py,pz,g),p=(geo,c,w,h,d,px,py,pz)=>part(geo,c,w,h,d,px,py,pz,g);
+function furnish(id){if(made[id])return;const s0=H.solid.length;furnish0(id);if(made[id])made[id].userData.solids=H.solid.slice(s0)}
+function furnish0(id){if(made[id])return;const g=new THREE.Group();g.position.x=CX;S.add(g);made[id]=g;const a=(w,h,d,c,px,py,pz)=>add(w,h,d,c,px,py,pz,g),p=(geo,c,w,h,d,px,py,pz)=>part(geo,c,w,h,d,px,py,pz,g);
  if(id==="rug"){a(3.6,.03,4,0x8e2430,3.6,.03,2.5);a(3,.035,3.4,0xd9a441,3.6,.035,2.5);a(2.4,.04,2.8,0x8e2430,3.6,.04,2.5)}
  else if(id==="plant"){p(tube,0xb5651d,.45,.7,.45,-7.2,.35,6.6);for(const[u,v,w]of[[0,1.2,0],[.3,1.5,.1],[-.3,1.4,-.1],[0,1.8,0]])p(ball,0x2e7d32,.42,.42,.42,-7.2+u,v,6.6+w);solid(-7.2,6.6,.9,.9)}
  else if(id==="pic"){a(.08,1.4,2,0x5d4037,7.83,2.4,2.5);a(.09,1.2,1.8,0x87ceeb,7.82,2.4,2.5);a(.1,.5,1.8,0x43a047,7.81,2.05,2.5);p(ball,0xffd54f,.06,.18,.18,7.76,2.75,2)}
@@ -2058,9 +2061,21 @@ function furnish(id){if(made[id])return;const g=new THREE.Group();g.position.x=C
  else if(id==="books"){a(.7,3,2.6,0x5d4037,-7.5,1.5,-1.4);const col=[0x7b1f24,0x1a3a6b,0x3e2723,0x1b5e20];for(let r=0;r<4;r++)for(let k=0;k<9;k++)a(.2,.55,.22,col[(k+r)%4],-7.15,.4+r*.7,-2.5+k*.27);solid(-7.5,-1.4,.7,2.6)}
  else if(id==="candle"){a(.7,.08,.35,0xcfd8dc,4.6,.99,-3);for(const s of[-.2,.2]){p(tube,0xcfd8dc,.04,.35,.04,4.6+s,1.2,-3);p(tube,0xffffff,.03,.2,.03,4.6+s,1.45,-3);p(ball,new THREE.MeshBasicMaterial({color:0xffb300}),.035,.07,.035,4.6+s,1.6,-3)}}
  else if(id==="fish"){a(.9,.9,2,0x37474f,-7.3,.45,6-9.2+8.4);const w=new THREE.MeshStandardMaterial({color:0x4fc3f7,transparent:true,opacity:.45,depthWrite:false});a(.8,.9,1.9,w,-7.3,1.35,5.2);fishes=[0,1,2].map(i=>a(.12,.16,.34,[0xff6f00,0xffd600,0xe53935][i],-7.3,1.15+i*.2,5.2));solid(-7.3,5.2,.9,2)}
+ else if(id==="coffee"){a(1.6,.08,1,0x6d4c41,3.6,.5,2.5);for(const s of[-.7,.7])for(const k of[-.4,.4])a(.08,.5,.08,0x4e342e,3.6+s,.25,2.5+k);a(.4,.06,.3,0x1a3a6b,3.3,.57,2.4);p(tube,0xffffff,.09,.14,.09,4,.62,2.6);solid(3.6,2.5,1.6,1)}
+ else if(id==="menorah"){a(.9,.1,.28,0xd4af37,-2.4,3.1,-7.3);p(tube,0xd4af37,.05,.55,.05,-2.4,3.4,-7.3);for(let i=-4;i<=4;i++){a(.04,.3+(i?0:.15),.04,0xd4af37,-2.4+i*.1,3.62+(i?0:.07),-7.3);p(ball,new THREE.MeshBasicMaterial({color:0xffb300}),.022,.045,.022,-2.4+i*.1,3.82+(i?0:.14),-7.3)}}
+ else if(id==="kiddush"){p(tube,0xe0e0e0,.11,.04,.11,4,.98,-2.6);p(tube,0xe0e0e0,.025,.14,.025,4,1.07,-2.6);p(tube,0xe0e0e0,.1,.14,.1,4,1.2,-2.6)}
+ else if(id==="mirror"){a(.08,2.2,1.2,0x8d6e27,7.83,1.7,-2.4);a(.09,2,1,0xcfe8f5,7.8,1.7,-2.4)}
+ else if(id==="grand"){a(.6,2.6,.8,0x4e342e,-7.4,1.3,4.2);p(tube,0xffffff,.28,.06,.28,-7.08,2.2,4.2).rotation.z=Math.PI/2;a(.04,.8,.04,0xd4af37,-7.08,1.2,4.2);p(ball,0xd4af37,.05,.16,.16,-7.08,.8,4.2);solid(-7.4,4.2,.7,.9)}
+ else if(id==="heater"){a(.9,.7,.25,0xeceff1,-1,.45,7.5);for(let i=0;i<4;i++)a(.8,.04,.02,new THREE.MeshBasicMaterial({color:0xff7043}),-1,.25+i*.13,7.36);solid(-1,7.5,.9,.3)}
+ else if(id==="bench"){a(2.4,.14,.7,0x8a5a2b,1.2,.5,7.3);for(const s of[-1,1])a(.14,.5,.6,0x5d4037,1.2+s,.25,7.3);a(2.4,.6,.1,0x8a5a2b,1.2,.9,7.65);solid(1.2,7.3,2.4,.7)}
+ else if(id==="sefarim"){a(1.8,.12,.5,0x5d4037,-.6,2.2,-7.55);for(let i=0;i<14;i++)a(.1,.55-(i%3)*.04,.4,[0x7b1f24,0x1a3a6b,0x3e2723,0x1b5e20][Math.floor(i/4)%4],-1.4+i*.12,2.54,-7.55)}
+ else if(id==="ball"){p(ball,0xe53935,.28,.28,.28,-2.8,.3,3.4)}
+ else if(id==="plane"){a(.9,.14,.2,0xeceff1,-2.2,.4,4.2);a(.2,.05,1,0x1e88e5,-2.2,.42,4.2);a(.16,.3,.05,0x1e88e5,-2.6,.55,4.2)}
+ else if(id==="bear"){p(ball,0x8d6e63,.28,.32,.24,-6.6,.35,1.4);p(ball,0x8d6e63,.2,.2,.2,-6.6,.82,1.4);for(const s of[-.14,.14])p(ball,0x6d4c41,.08,.08,.06,-6.6+s,1,1.4)}
+ else if(id==="cubes"){for(let i=0;i<6;i++)a(.22,.22,.22,[0xe53935,0x1e88e5,0xfdd835,0x43a047][i%4],-3.4+(i%3)*.25,.12+Math.floor(i/3)*.23,5)}
  else if(id==="chair"){a(1.3,.5,1.3,0x8d5524,2.2,.4,6);a(1.3,1,.3,0x7a461d,2.2,1,6.6);for(const s of[-.75,.75])a(.25,.8,1.3,0x7a461d,2.2+s,.6,6);solid(2.2,6,1.7,1.4)}
  else if(id==="desk"){a(2.2,.1,1.1,0x8a5a2b,-4.6,.95,7);for(const s of[-1,1])a(.1,.95,1,0x8a5a2b,-4.6+s,.47,7);a(.7,.05,.5,0xffffff,-4.6,1.03,6.9);a(.6,.1,.45,0x1a3a6b,-5.3,1.06,7);solid(-4.6,7,2.2,1.1)}
- else if(id==="tv"){a(2.2,1.35,.16,0x17191d,7.78,2.25,4.5);a(2.05,1.2,.04,0x080b10,7.68,2.25,4.5);a(.08,.12,.1,0x777777,7.58,1.5,4.5);a(.08,.12,.1,0x777777,7.98,1.5,4.5);a(1.6,.12,.55,0x292d33,7.5,.08,4.5);solid(7.5,4.5,1.8,.7)}
+ else if(id==="tv"){a(.16,1.35,2.2,0x17191d,7.78,2.25,4.5);a(.04,1.2,2.05,0x080b10,7.68,2.25,4.5);for(const k of[4.1,4.9])a(.1,1.5,.08,0x777777,7.76,.85,k);a(.55,.12,1.6,0x292d33,7.5,.08,4.5);solid(7.5,4.5,.7,1.8)}
  else if(id==="train"){const ring=new THREE.Mesh(new THREE.TorusGeometry(1.2,.05,6,40),new THREE.MeshStandardMaterial({color:0x777777}));ring.rotation.x=Math.PI/2;ring.position.set(-.3,.05,2.6);g.add(ring);
   toy=[0xe53935,0x1e88e5,0xfdd835].map(c=>{const t=new THREE.Group();g.add(t);add(.22,.22,.42,c,0,.2,0,t);add(.18,.14,.16,0x222222,0,.36,-.08,t);return t})}}
 for(const id of st.owned)furnish(id);
@@ -2072,7 +2087,7 @@ function syncBoxes(){const due=st.orders.filter(o=>Date.now()>=o.at);
   add(.9,.7,.8,0xb88a55,0,.35,0,g);add(.18,.01,.82,0xd9c29a,0,.71,0,g);add(.3,.22,.01,0xffffff,.18,.42,.41,g);cartons.set(o.n,g);say("📦 הקרטון הגיע הביתה: "+item(o.id)[1])});
  for(const[n,g]of cartons)if(!st.orders.some(o=>o.n===n)){S.remove(g);cartons.delete(n)}}
 function openBoxes(){const due=st.orders.filter(o=>Date.now()>=o.at);if(!due.length)return say("אין קרטונים. אפשר להזמין בטלפון, באפליקציית חנות");
- let food=false;for(const o of due){const[id,,,kind,x_]=item(o.id);if(kind==="food"){food=true;for(const k in x_)st.loose[k]=(st.loose[k]||0)+x_[k]}else if(kind==="meal")st.table.push([item(o.id)[1],x_]);else{if(!st.owned.includes(id))st.owned.push(id);if(kind==="deco")furnish(id)}}
+ let food=false;for(const o of due){const[id,,,kind,x_]=item(o.id);if(kind==="food"){food=true;for(const k in x_)st.loose[k]=(st.loose[k]||0)+x_[k]}else if(kind==="meal")st.table.push([item(o.id)[1],x_]);else{if(!st.owned.includes(id))st.owned.push(id);furnish(id)}}
  st.orders=st.orders.filter(o=>!due.includes(o));save();syncBoxes();say(food?"פתחת! עכשיו לסדר את המצרכים במקרר ובארון המזון":"פתחת את הקרטון!")}
 
 // ---------- ארונות, בישול, אוכל ----------
@@ -2084,7 +2099,7 @@ function cupboard(cold){const where=cold?"fridge":"pantry",name=cold?"מקרר":
 let cooking=0,dish=null;
 const have=k=>(FOOD[k][1]?st.fridge:st.pantry)[k]||0;
 function cook(){choose("מה להכין?",RECIPES.map(([n,need,v])=>{const miss=Object.keys(need).filter(k=>have(k)<need[k]);return[n+(miss.length?" (חסר: "+miss.map(k=>FOOD[k][0]).join(", ")+")":" ✓"),()=>{if(cooking>0)return;if(miss.length)return say("חסרים מצרכים. להזמין בחנות ולסדר בארון");for(const k in need)(FOOD[k][1]?st.fridge:st.pantry)[k]-=need[k];save();cooking=5;dish=[n,v];say("מבשל "+n+"...")}]}))}
-function eat(){if(!st.table.length)return say("אין אוכל על השולחן. אפשר לבשל או להזמין");choose("מה לאכול?",st.table.map(([n,v],i)=>[n,()=>{st.table.splice(i,1);st.food=Math.min(100,st.food+v);save();say("בתיאבון! "+n)}]))}
+function eat(){if(!st.table.length)return say("אין אוכל על השולחן. אפשר לבשל או להזמין");choose("מה לאכול?",st.table.map(([n,v],i)=>[n,()=>{st.table.splice(i,1);window.EATFX&&EATFX(n);st.food=Math.min(100,st.food+v);save();say("בתיאבון! "+n)}]))}
 const plates=[0,1,2].map(i=>{const g=new THREE.Group();g.position.set(CX+3.9+i*.7,0,-3);S.add(g);part(tube,0xffffff,.27,.04,.27,0,.99,0,g);part(ball,[0xd8a048,0x7cb342,0xc0392b][i],.16,.08,.16,0,1.05,0,g);return g});
 
 // ---------- שינה וישיבה ----------
@@ -2115,29 +2130,6 @@ const COL=[["לבן",0xf4f4f4],["תכלת",0xaecbe6],["כחול כהה",0x23395d
 const colors=(t,key)=>choose(t,COL.map(([n,c])=>[n,()=>wear({[key]:c})]));
 const closet=()=>choose("👕 ארון הבגדים",[["חולצה",()=>colors("צבע חולצה","shirt")],["מכנסיים",()=>colors("צבע מכנסיים","pants")],["שרוול ארוך",()=>wear({sleeve:"long"})],["שרוול קצר",()=>wear({sleeve:"short"})],["ז׳קט פתוח",()=>wear({jacket:"open",sleeve:"long"})],["ז׳קט סגור",()=>wear({jacket:"closed",sleeve:"long"})],["בלי ז׳קט",()=>wear({jacket:null})],["בלי כובע",()=>wear({head:"none"})],["כובע שחור",()=>wear({head:"hat"})],["כובע מצחייה",()=>wear({head:"cap"})]]);
 
-const TV_CHANNELS=[
- ["חדשות 12","מבזקי חדשות, תחזית ועדכונים מהעיר"],
- ["כאן 11","תוכנית אקטואליה וכתבות"],
- ["ערוץ 13","חדשות, ראיונות ותוכניות אולפן"],
- ["ערוץ 14","אולפן ודיונים"],
- ["ערוץ הילדים","סדרות מצוירות והרפתקאות"],
- ["ערוץ טבע","סרטי טבע ובעלי חיים"],
- ["ערוץ סרטים","סרט עלילתי לערב"],
- ["ערוץ קומדיה","קטעי סטנדאפ וסדרות מצחיקות"],
- ["ערוץ ספורט","תקצירים ושידורי ספורט"],
- ["ערוץ מוזיקה","קליפים והופעות"],
- ["ערוץ אוכל","מתכונים ותוכניות בישול"],
- ["ערוץ טיולים","מסעות, ערים ומקומות בעולם"],
- ["ערוץ מדע","חלל, טכנולוגיה וניסויים"],
- ["ערוץ דוקו","סרטים וסיפורים אמיתיים"]
-];
-function tvMenu(){
- if(!st.owned.includes("tv"))return say("צריך לקנות טלוויזיה בחנות לפני שאפשר לצפות");
- choose(st.tvOn?"📺 הטלוויזיה פועלת":"📺 הטלוויזיה כבויה",[
-  [st.tvOn?"כיבוי הטלוויזיה":"הדלקת הטלוויזיה",()=>{st.tvOn=!st.tvOn;save();say(st.tvOn?"הטלוויזיה נדלקה":"הטלוויזיה כובתה")}],
-  ...TV_CHANNELS.map(([name,desc],i)=>[name,()=>{st.tvChannel=i;st.tvOn=true;save();say(name+": "+desc,6000)}])
- ]);
-}
 H.spots=[
  [-3.7,-4,"לישון במיטה",()=>pose?stand():rest("sleep")],
  [-2.4,-5.9,"ארון בגדים",closet],
@@ -2147,7 +2139,7 @@ H.spots=[
  [4.6,-1.4,"לאכול",eat],
  [4.9,2.5,"לשבת על הספה",()=>pose?stand():rest("sofa")],
  [6.1,5.6,"רדיו",radio],
- [7.0,4.5,"טלוויזיה",tvMenu],
+ [7.0,4.5,"טלוויזיה",()=>TVMENU()],
  [-4.8,4.9,"לשחק",play],
  [-1.6,4.6,"לפתוח קרטון",openBoxes]];
 const bedSpot=H.spots[0],sofaSpot=H.spots[6];
@@ -2185,11 +2177,11 @@ const prev=extra;extra=(dt,t)=>{prev(dt,t);
    if(pose.t>7){stand();st.energy=100;st.food=Math.max(0,st.food-10);hour=7;save();say("בוקר טוב! ישנת מצוין")}}
   else{me.position.set(CX+6.15,-.3,2.5);me.rotation.set(0,-Math.PI/2,0);const L=me.userData.limbs;L[0].rotation.x=L[1].rotation.x=-1.5;st.energy=Math.min(100,st.energy+dt*1.5)}}
  if(cooking>0){cooking-=dt;if(cooking<=0){st.table.push(dish);save();say(dish[0]+" מוכן! אפשר לאכול בשולחן")}}
- plates.forEach((p,i)=>p.visible=i<st.table.length);
+ plates.forEach(p=>p.visible=false);
  if(toy&&inside===H)toy.forEach((c,i)=>{const a=t*.0012-i*.4;c.position.set(-.3+Math.cos(a)*1.2,0,2.6+Math.sin(a)*1.2);c.rotation.y=-a});
  fishes.forEach((f,i)=>f.position.z=5.2+Math.sin(t*.001*(1+i*.3)+i*2)*.65);
 };
-window.HOUSE={st,H,pay,openBoxes,rest};
+window.HOUSE={st,H,pay,openBoxes,rest,made,furnish,SHOP,item,save};
 })();
 </script>
  <script>
@@ -2297,10 +2289,10 @@ function buses(){
  if(!window.riding()||window.riding().state!=="ride")for(const[n,L]of lines().entries()){if(L.kind==="train")continue;
   const close=L.stops.map((s,i)=>Math.hypot(s.p[0]-px,s.p[1]-pz)<350?i:-1).filter(i=>i>=0);if(!close.length)continue;
   const lo=Math.max(0,close[0]-1),hi=close[close.length-1],u=t+L.off,base=Math.floor(u/L.head);
-  for(let k=Math.floor((u-(hi+1)*GAP)/L.head);k<=base&&live.size<=10;k++){const tau=u-k*L.head,i=Math.floor(tau/GAP);if(i<lo||i>hi||i>=L.stops.length-1)continue;
+  for(let k=Math.floor((u-(hi+1)*GAP)/L.head);k<=base&&live.size<=10;k++){const tau=u-k*L.head-((window.HOLD||(window.HOLD={}))[n+":"+k]||0),i=Math.floor(tau/GAP);if(i<lo||i>hi||i>=L.stops.length-1)continue;
    const rem=tau-i*GAP,f=rem<DWELL?0:(rem-DWELL)/(GAP-DWELL),p=along(segPath(L,i),f),wx=p[0]+OX-Math.cos(p[2])*1.9,wz=p[1]+Math.sin(p[2])*1.9,dd=Math.hypot(wx-x,wz-z);
    if(dd>170)continue;const id=n+":"+k;let b=live.get(id);if(!b){if(live.size>=8)continue;b=vehicle(L.kind==="bus"?"bus":"train",L.kind==="bus"?0x1f9d55:0xc62828);if(L.kind!=="bus")b.scale.set(1,1,.5);numberPlate(b,L.ref||"רק״ל");S.add(b);live.set(id,b)}
-   seen.add(id);b.position.set(wx,0,wz);b.rotation.y=p[2];b.visible=real&&!inside;
+   seen.add(id);b.position.set(wx,0,wz);b.rotation.y=p[2];window.LIVEBUS=live;if(rem>=DWELL&&window.BLOCKED&&(HOLD[id]||0)<20&&BLOCKED(p[0]+OX,p[1],p[2]))HOLD[id]=(HOLD[id]||0)+(window.DT||0);b.visible=real&&!inside;
    if(rem<DWELL&&dd<nd){nd=dd;near={L,i}}}}
  for(const[id,b]of live)if(!seen.has(id)){S.remove(b);live.delete(id)}}
 const board=mk("button","",null,"position:fixed;display:none;z-index:7;left:50%;transform:translateX(-50%);bottom:165px;background:#1f9d55;color:#fff;white-space:nowrap");
@@ -2353,6 +2345,731 @@ const prev=extra;extra=(dt,t)=>{prev(dt,t);
  board.style.display=near&&mode==="walk"&&!inside?"block":"none";if(near)board.textContent="עלייה ל"+title(near.L).slice(0,32);
  if(frame%15===0){stopBoard();lod()}};
 window.PLUS={arrivals,live,path:segPath,near:()=>near};
+})();
+</script>
+<script>
+// ===== כלים משותפים לתוספות =====
+window.X=(function(){
+const OX=2000;
+const el=(tag,text,parent,css)=>{const d=document.createElement(tag);d.textContent=text||"";if(css)d.style.cssText=css;(parent||document.body).appendChild(d);return d};
+const say=(t,ms)=>{note=t;setTimeout(()=>{if(note===t)note=""},ms||3000)};
+const toW=(lat,lon)=>[OX+(lon-34.7741)*94400,-(lat-32.0778)*111320];
+const rng=s=>()=>(s=(s*16807)%2147483647)/2147483647;
+const hash=(a,b)=>(Math.abs(Math.round(a*13.7)*7919+Math.round(b*11.3)*104729)%2147483000)+17;
+let ac=null;
+function beep(f,d,type,vol){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.type=type||"sine";o.frequency.value=f;g.gain.value=vol||.08;g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function label(text,w,h,bg,fg,size){const cv=document.createElement("canvas");cv.width=512;cv.height=Math.round(512*h/w);const c=cv.getContext("2d");c.fillStyle=bg||"#0f4c81";c.fillRect(0,0,512,cv.height);c.fillStyle=fg||"#fff";c.direction="rtl";c.textAlign="center";c.textBaseline="middle";c.font="bold "+(size||Math.round(cv.height*.55))+"px Arial";const rows=text.split("\n");rows.forEach((r,i)=>c.fillText(r,256,cv.height*(i+.5)/rows.length,490));
+ const tex=new THREE.CanvasTexture(cv);tex.anisotropy=4;const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex,toneMapped:false}));m.userData={cv,tex,c};return m}
+function place(m,x_,y,z_,ry,p){m.position.set(x_,y,z_);m.rotation.y=ry||0;(p||S).add(m);return m}
+const glassM=new THREE.MeshStandardMaterial({color:0xbfe3f5,transparent:true,opacity:.25,depthWrite:false,metalness:.3,roughness:.1});
+const basic=c=>new THREE.MeshBasicMaterial({color:c});
+// אדם שאפשר להוסיף לחדר או לרחוב
+function man(seed,parent,px,pz,ry){const h=human(pick(shirts));dressPerson(h,variety(seed));S.remove(h);(parent||S).add(h);h.position.set(px,0,pz);h.rotation.y=ry||0;return h}
+const free=o=>{S.remove(o);o.traverse(m=>{if(m.geometry&&m.geometry!==unit&&m.geometry!==ball&&m.geometry!==tube)m.geometry.dispose();if(m.userData.tex){m.userData.tex.dispose();m.material.dispose()}})};
+return{free,OX,el,say,toW,rng,hash,beep,label,place,glassM,basic,man}
+})();
+
+// ===== עליות וירידות: גבהים אמיתיים מהמפה =====
+(function(){
+const{OX}=X,DX=.0022,DZ=.0018,cells=new Map(),asked=new Set();let ver=0,base=null,busy=false,wait=0;
+const gi=px=>(34.7741+(px-OX)/94400)/DX,gj=pz=>(32.0778-pz/111320)/DZ;
+const H=(px,pz)=>{if(px<500||base===null)return 0;for(const s of window.TRAINS||[]){const d=Math.hypot(px-s.x+8,pz-s.z);if(d<70){const c=raw(s.x-8,s.z),k=Math.max(0,(d-32)/38);return c+(raw(px,pz)-c)*k}}return raw(px,pz)};
+const raw=(px,pz)=>{const a=gi(px),b=gj(pz),i=Math.floor(a),j=Math.floor(b),u=a-i,v=b-j;
+ const g=(p,q)=>{const e=cells.get(p+","+q);return e===undefined?base:e};
+ return(g(i,j)*(1-u)+g(i+1,j)*u)*(1-v)+(g(i,j+1)*(1-u)+g(i+1,j+1)*u)*v-base};
+window.HEIGHT=H;
+async function block(bi,bj){busy=true;const pts=[];for(let i=0;i<10;i++)for(let j=0;j<10;j++)pts.push([bi*10+i,bj*10+j]);
+ try{const r=await fetch("https://api.open-meteo.com/v1/elevation?latitude="+pts.map(p=>(p[1]*DZ).toFixed(5))+"&longitude="+pts.map(p=>(p[0]*DX).toFixed(5)));const d=await r.json();
+  if(!d.elevation)throw 0;pts.forEach((p,k)=>cells.set(p+"",Math.max(0,d.elevation[k])));if(base===null)base=cells.get(Math.round(gi(OX))+","+Math.round(gj(0)))??d.elevation[0];ver++}
+ catch(e){asked.delete(bi+","+bj);wait=15}busy=false}
+function need(){const bi=Math.floor(gi(x)/10),bj=Math.floor(gj(z)/10);
+ for(const[a,b]of[[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]){const k=(bi+a)+","+(bj+b);if(!asked.has(k)){asked.add(k);block(bi+a,bj+b);return}}}
+// קרקע שעוקבת אחרי הגבהים
+const N=36,SIZE=540,ggeo=new THREE.PlaneGeometry(SIZE,SIZE,N,N);ggeo.rotateX(-Math.PI/2);
+const ground=new THREE.Mesh(ggeo,mat(0xc4bba8));ground.receiveShadow=true;ground.frustumCulled=false;ground.visible=false;S.add(ground);
+let gc=null;
+function moveGround(){gc=[Math.round(x/15)*15,Math.round(z/15)*15];const p=ggeo.attributes.position;
+ for(let j=0;j<=N;j++)for(let i=0;i<=N;i++)p.setXYZ(j*(N+1)+i,gc[0]-SIZE/2+i*SIZE/N,-.18,gc[1]-SIZE/2+j*SIZE/N);
+ p.needsUpdate=true;ggeo.computeVertexNormals();if(ggeo.userData.h)ggeo.userData.h.orig=null}
+// חלוקת משולשים ארוכים כדי שכבישים יעקבו אחרי הקרקע
+function split(g){if(g.index||g.userData.split)return;g.userData.split=1;const P=g.attributes.position;g.computeBoundingBox();const bb=g.boundingBox;if(bb.max.y-bb.min.y>.6)return;
+ const names=Object.keys(g.attributes),src=names.map(n=>g.attributes[n]),out=names.map(()=>[]);let cut=false;
+ const tri=(v,depth)=>{const d=(a,b)=>Math.hypot(a[0][0]-b[0][0],a[0][2]-b[0][2]);const e=[d(v[0],v[1]),d(v[1],v[2]),d(v[2],v[0])],m=Math.max(...e);
+  if(m<22||depth>6){for(const p of v)p.forEach((a,k)=>out[k].push(...a));return}cut=true;const k=e.indexOf(m),a=v[k],b=v[(k+1)%3],c=v[(k+2)%3],mid=a.map((u,n)=>u.map((w,q)=>(w+b[n][q])/2));tri([a,mid,c],depth+1);tri([mid,b,c],depth+1)};
+ for(let i=0;i<P.count;i+=3)tri([0,1,2].map(k=>src.map(a=>Array.from(a.array.subarray((i+k)*a.itemSize,(i+k+1)*a.itemSize)))),0);
+ if(cut)names.forEach((n,k)=>g.setAttribute(n,new THREE.Float32BufferAttribute(out[k],src[k].itemSize)))}
+function statics(o){ // גאומטריה שקבועה בעולם: מרימים את הקודקודים עצמם
+ if(o.isInstancedMesh){const a=o.instanceMatrix.array;let r=o.userData.h;if(r&&r.ver===ver)return;if(!r)r=o.userData.h={orig:Float32Array.from(a)};r.ver=ver;
+  for(let i=0;i<a.length;i+=16)a[i+13]=r.orig[i+13]+H(a[i+12],a[i+14]);o.instanceMatrix.needsUpdate=true;return}
+ const g=o.geometry;if(g===unit||g===ball||g===tube||!g.attributes.position)return;
+ let r=g.userData.h;if(r&&r.ver===ver&&r.orig)return;split(g);const p=g.attributes.position;
+ if(!r)r=g.userData.h={};if(!r.orig||r.orig.length!==p.array.length)r.orig=Float32Array.from(p.array);r.ver=ver;
+ for(let i=0;i<p.count;i++)p.array[i*3+1]=r.orig[i*3+1]+H(p.array[i*3],p.array[i*3+2]);p.needsUpdate=true;g.computeBoundingSphere()}
+const saved=[];
+function lift(o){const p=o.position;
+ if(p.x===0&&p.y===0&&p.z===0&&o.rotation.x===0&&o.rotation.y===0){if(o.isMesh)statics(o);else if(o.isGroup)for(const c of o.children)lift(c);return}
+ if(p.x<500)return;const u=o.userData;if(u.hx!==p.x||u.hz!==p.z||u.hv!==ver){u.hx=p.x;u.hz=p.z;u.hv=ver;u.hh=H(p.x,p.z)}if(u.hh){saved.push(o,p.y);p.y+=u.hh}}
+const draw=R.render.bind(R);
+window.RENDER_WORLD=(cam,player)=>{ // ציור העולם עם גבהים
+ if(!real||base===null){draw(S,cam);return}
+ for(const c of S.children)if(c!==cam&&c.visible&&c!==sun&&c!==sun.target)lift(c);
+ let ch=0;if(player){ch=H(x,z);cam.position.y+=ch;const s=[sun.position.y,sun.target.position.y];sun.position.y+=ch;sun.target.position.y+=ch;draw(S,cam);sun.position.y=s[0];sun.target.position.y=s[1];cam.position.y-=ch}else draw(S,cam);
+ for(let i=saved.length-2;i>=0;i-=2)saved[i].position.y=saved[i+1];saved.length=0};
+R.render=(sc,cam)=>{if(sc===S&&cam===C&&!inside)RENDER_WORLD(C,true);else draw(sc,cam)};
+let flat=null;
+const prev=extra;extra=(dt,t)=>{prev(dt,t);if(!real){ground.visible=false;return}
+ wait-=dt;if(!busy&&wait<=0&&!inside)need();
+ if(!flat)flat=S.children.find(c=>c.geometry===unit&&c.scale.x===30000);
+ if(base!==null){if(flat)flat.visible=false;ground.visible=true;if(!inside&&(!gc||Math.hypot(x-gc[0],z-gc[1])>45))moveGround()}
+};
+})();
+</script>
+<script>
+// ===== חדרים, נוף אמיתי מהחלון, מעלית ומדרגות נעות =====
+(function(){
+const{OX,el,say,toW,rng,hash,beep,label,place,glassM,basic,man}=X;
+let nextCx=-3000;const rooms=[];
+function mk(name,o){o=o||{};const g=new THREE.Group(),cx=o.cx!==undefined?o.cx:(nextCx-=200);g.position.x=cx;S.add(g);
+ const r={name,cx,x:0,z:0,g,solid:[],spots:[],ticks:[],hl:o.hx||7.6,hr:o.hx||7.6,hz:o.hz||7.6,camx:(o.hx||8)-1,cam:o.cam||4.2};
+ r.box=(w,h,d,c,px,py,pz)=>box(w,h,d,c,px,py,pz,g);
+ r.wall=(px,pz,w,d,c)=>{r.box(w,d&&1,d,c,px,.5,pz);r.solid.push([cx+px,pz,w/2,d/2])};
+ r.block=(px,pz,w,d)=>r.solid.push([cx+px,pz,w/2,d/2]);
+ r.spot=(px,pz,t,f)=>{const s=[px,pz,t,f];r.spots.push(s);return s};
+ r.man=(seed,px,pz,ry)=>man(seed,g,px,pz,ry);
+ r.label=(t,w,h,px,py,pz,ry,bg,fg)=>place(label(t,w,h,bg,fg),px,py,pz,ry,g);
+ r.shell=(floor,wall,h)=>{const hx=o.hx||8,hz=o.hz||8;h=h||3.6;r.box(hx*2,.2,hz*2,floor,0,-.1,0);r.box(hx*2,h,.3,wall,0,h/2,-hz);for(const s of[-hx,hx])r.box(.3,h,hz*2,wall,s,h/2,0)};
+ r.exit=null;r.ez=(o.hz||8)-1;r.mat=()=>r.box(2.4,.05,1.4,0x2e7d32,0,.05,r.ez);
+ rooms.push(r);return r}
+function wipe(r){for(const c of r.g.children.slice()){r.g.remove(c);if(c.material&&c.material.map){c.material.map.dispose();c.material.dispose();c.geometry.dispose()}}r.solid.length=0;r.spots.length=0;r.ticks.length=0}
+function enter(r,px,pz,h){inside=r;mode="walk";x=r.cx+(px||0);z=pz===undefined?r.ez-1.4:pz;head=h===undefined?Math.PI:h;look=0;pitch=0;speed=0;rain.visible=false}
+function outdoors(px,pz){inside=null;mode="walk";x=px;z=pz;look=0;pitch=0}
+
+// ---------- נוף אמיתי ----------
+const views=[];
+// from: [x, z] בעולם, yaw: כיוון המבט, floor: קומה
+function view(parent,w,h,px,py,pz,ry,from,yaw,floor){
+ const rt=new THREE.WebGLRenderTarget(LOW?384:768,Math.round((LOW?384:768)*h/w));rt.texture.encoding=R.outputEncoding;
+ const cam=new THREE.PerspectiveCamera(62,w/h,.5,480),m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:rt.texture,toneMapped:false}));
+ m.position.set(px,py,pz);m.rotation.y=ry||0;parent.add(m);
+ const v={rt,cam,m,from,yaw,floor,parent,fresh:true};views.push(v);return v}
+function dropViews(parent){for(let i=views.length-1;i>=0;i--)if(views[i].parent===parent){views[i].rt.dispose();views.splice(i,1)}}
+function renderView(v){
+ const[fx,fz]=v.from,y=1.7+v.floor*3.2;v.cam.position.set(fx,y,fz);v.cam.lookAt(fx+Math.sin(v.yaw)*20,y-v.floor*.9,fz+Math.cos(v.yaw)*20);
+ const h=window.HEIGHT?HEIGHT(fx,fz):0;v.cam.position.y+=h;
+ const chunks=window.CHUNKS||[],was=chunks.map(c=>c.visible),keep=[inside,sky.position.x,sky.position.z,me.visible,rain.visible];
+ for(const c of chunks){const s=c.geometry.boundingSphere;c.visible=Math.hypot(s.center.x-fx,s.center.z-fz)-s.radius<(LOW?220:330)}
+ inside=null;me.visible=false;rain.visible=false;sky.position.set(fx,0,fz);const fog=[S.fog.near,S.fog.far];S.fog.near=90;S.fog.far=LOW?260:380;
+ R.setRenderTarget(v.rt);RENDER_WORLD(v.cam,false);R.setRenderTarget(null);
+ S.fog.near=fog[0];S.fog.far=fog[1];chunks.forEach((c,i)=>c.visible=was[i]);inside=keep[0];sky.position.x=keep[1];sky.position.z=keep[2];me.visible=keep[3];rain.visible=keep[4];v.fresh=false}
+window.RENDERVIEW=v=>renderView(v);
+window.FOCUS=()=>inside&&inside.focus?inside.focus:[x,z];
+
+// ---------- אנימציה של הליכה / עלייה ----------
+let anim=null;
+function glide(path,dur,done,camF){anim={t:0,path,dur,done,camF}}
+const shade=el("div","",null,"position:fixed;inset:0;z-index:13;background:#000;opacity:0;pointer-events:none;transition:opacity .35s");
+const fade=f=>{shade.style.opacity=1;setTimeout(()=>{f();shade.style.opacity=0},380)};
+
+// ---------- מדרגות נעות ----------
+function escalator(r,px,pz,dir,up,text,done){ // dir: כיוון העלייה לאורך z
+ const g=r.g,len=5,rise=up?3.2:-2.2;const steps=[];
+ for(const s of[-.75,.75]){const rail=r.box(.12,.12,Math.hypot(len,rise),0x222222,px+s,rise/2+1,pz+dir*len/2);rail.rotation.x=-dir*Math.atan2(rise,len);const side=r.box(.08,.7,Math.hypot(len,rise),0xb8bcc0,px+s,rise/2+.45,pz+dir*len/2);side.rotation.x=rail.rotation.x}
+ for(let i=0;i<14;i++)steps.push(r.box(1.35,.14,.4,i%2?0x55606b:0x6b7681,px,0,pz));
+ r.box(1.5,.06,.5,0xfdd835,px,.04,pz-dir*.35);r.block(px,pz+dir*len*.6,1.7,len*.7);
+ r.label(text,2.2,.55,px,3.1,pz+dir*.1,0);
+ r.ticks.push((dt,t)=>steps.forEach((s,i)=>{const k=((i/14+t*.00012*(up?1:-1))%1+1)%1;s.position.set(px,k*rise+.05,pz+dir*k*len);s.visible=up||k<.5}));
+ r.spot(px,pz-dir*.9,(up?"לעלות במדרגות הנעות: ":"לרדת במדרגות הנעות: ")+text,()=>{if(anim)return;const a=[r.cx+px,0,pz-dir*.3];glide([[x,0,z],a,[r.cx+px,rise*.9,pz+dir*len*.9]],2.8,()=>fade(done))})}
+
+// ---------- מעלית ----------
+const cab=mk("מעלית",{hx:2.2,hz:1.9,cam:2.7});cab.camx=1.6;
+const panel=el("div","",null,"position:fixed;display:none;z-index:16;right:8px;top:200px;bottom:200px;width:148px;overflow:auto;background:#1b1e22f2;border-radius:16px;padding:8px;direction:rtl;text-align:center");
+let lift=null;
+function openLift(opt){ // opt: {levels:[[שם,קוד]],at,arrive(קוד),view:{from,yaw},floorOf(קוד)}
+ if(anim||lift)return;wipe(cab);dropViews(cab.g);
+ cab.box(4.4,.2,3.8,0x3a3f45,0,-.1,0);cab.box(4.4,3,.12,0xaeb4ba,0,1.5,-1.9);for(const s of[-2.2,2.2])cab.box(.12,3,3.8,0x9aa0a6,s,1.5,0);
+ for(const s of[-2.12,2.12])cab.box(.05,.07,3.4,0xd9a441,s,1.05,0);
+ const doors=[-1,1].map(s=>cab.box(.8,2.4,.08,0xd0d5da,-.8+s*.4,1.2,-1.8));cab.box(1.75,.1,.1,0x444444,-.8,2.45,-1.78);
+ const ind=cab.label("",1.6,.45,-.8,2.75,-1.8,0,"#111","#ff8a3d");
+ if(opt.view){cab.box(1.55,2.3,.05,0x333333,1.15,1.45,-1.84);view(cab.g,1.4,2.15,1.15,1.45,-1.8,0,opt.view.from,opt.view.yaw,opt.floorOf(opt.at));}
+ cab.box(.35,.7,.05,0x222222,.25,1.3,-1.83);for(let i=0;i<6;i++)cab.box(.07,.07,.03,0xfdd835,.19+(i%2)*.13,1.1+Math.floor(i/2)*.15,-1.8);
+ lift={opt,at:opt.floorOf(opt.at),ind,doors,open:1,state:"choose",t:0,shown:""};
+ cab.focus=opt.view?opt.view.from:null;enter(cab,-.3,.6,Math.PI);
+ panel.textContent="";el("b","בחר קומה",panel,"display:block;margin:4px");
+ for(const[name,code]of opt.levels.slice().reverse()){const b=el("button",name+(code===opt.at?" ●":""),panel,"display:block;width:100%;margin:4px 0;padding:8px;background:"+(code===opt.at?"#00897b":"#37474f"));
+  b.onclick=()=>{if(lift.state!=="choose"&&lift.state!=="open")return;panel.style.display="none";beep(880,.1);
+   if(code===opt.at){lift.state="open";lift.code=code;lift.t=0;return}
+   const to=opt.floorOf(code);Object.assign(lift,{state:"close",code,from:lift.at,to,t:0,dur:Math.min(9,1.6+Math.abs(to-lift.at)*.75)})}}
+ panel.style.display="block";}
+function indicator(text){if(lift.shown===text)return;lift.shown=text;const{c,cv,tex}=lift.ind.userData;c.fillStyle="#111";c.fillRect(0,0,cv.width,cv.height);c.fillStyle="#ff8a3d";c.fillText(text,256,cv.height/2);tex.needsUpdate=true}
+function liftTick(dt){const L=lift;L.t+=dt;
+ const fl=v=>{const n=Math.round(v);return n===0?"ק":""+n};
+ if(L.state==="choose"){L.open=Math.max(0,L.open-dt*.7);indicator(fl(L.at))}
+ else if(L.state==="close"){L.open=Math.max(0,L.open-dt*1.5);if(L.open===0&&L.t>.5){L.state="move";L.t=0;beep(120,L.dur,"triangle",.03)}}
+ else if(L.state==="move"){const k=Math.min(1,L.t/L.dur),e=k*k*(3-2*k);L.at=L.from+(L.to-L.from)*e;indicator((L.to>L.from?"▲ ":"▼ ")+fl(L.at));
+  cab.g.position.y=k<1?Math.sin(L.t*38)*.006:0;const v=views.find(v=>v.parent===cab.g);if(v){v.floor=L.at;v.fresh=true}
+  if(k===1){L.state="open";L.t=0;L.opt.at=L.code;beep(1320,.5);setTimeout(()=>beep(990,.7),180)}}
+ else if(L.state==="open"){L.open=Math.min(1,L.open+dt*1.2);indicator(fl(L.opt.floorOf(L.code)));
+  if(L.t>1.3){L.state="leave";glide([[x,0,z],[cab.cx-.8,0,-1.7]],.9,()=>fade(()=>{const{opt,code}=L;lift=null;panel.style.display="none";dropViews(cab.g);opt.arrive(code)}))}}
+ L.doors.forEach((d,i)=>d.position.x=-.8+(i?1:-1)*(.4+L.open*.72))}
+// דלתות מעלית בקומה: נפתחות כשקוראים
+function liftDoor(r,px,pz,opt){
+ r.box(2,2.7,.1,0x777777,px,1.35,pz-.08);const dark=r.box(1.6,2.4,.04,0x222831,px,1.2,pz-.02);
+ const doors=[-1,1].map(s=>r.box(.8,2.4,.06,0xc9ced3,px+s*.4,1.2,pz+.04));r.box(.18,.3,.08,0x222222,px+1.3,1.3,pz+.05);const lamp=part(ball,basic(0x555555),.05,.05,.03,px+1.3,1.33,pz+.1,r.g);
+ const ind=r.label("מעלית",1.3,.38,px,2.95,pz+.06,0,"#111","#ff8a3d");let call=-1,open=0;
+ r.ticks.push(dt=>{if(call>=0){call+=dt;if(call>1.6){open=Math.min(1,open+dt*1.4);if(open===1&&call>2.9){call=-1;glide([[x,0,z],[r.cx+px,0,pz+.3]],.8,()=>fade(()=>{open=0;lamp.material.color.set(0x555555);openLift(typeof opt==="function"?opt():opt)}))}}
+   doors.forEach((d,i)=>d.position.x=px+(i?1:-1)*(.4+open*.7))}else{open=0;doors.forEach((d,i)=>d.position.x=px+(i?1:-1)*.4)}});
+ r.spot(px,pz+1,"להזמין מעלית",()=>{if(call>=0||anim)return;call=0;lamp.material.color.set(0xffc400);beep(700,.15);say("המעלית בדרך...",1600)})}
+
+// ---------- לולאה ----------
+const camPos=new THREE.Vector3();let cur=null,vi=0;
+const prev=extra;extra=(dt,t)=>{prev(dt,t);
+ const r=inside&&rooms.includes(inside)?inside:null;
+ const fov=inside&&C.aspect<1?90:70;if(C.fov!==fov){C.fov=fov;C.updateProjectionMatrix()}
+ if(!r&&lift){lift=null;panel.style.display="none"}
+ if(anim){anim.t+=dt;const k=Math.min(1,anim.t/anim.dur),P=anim.path,n=P.length-1,s=Math.min(n-1,Math.floor(k*n)),u=k*n-s,a=P[s],b=P[s+1];
+  const p=[0,1,2].map(i=>a[i]+(b[i]-a[i])*u);x=p[0];z=p[2];speed=0;me.visible=true;me.position.set(p[0],p[1],p[2]);
+  if(Math.hypot(b[0]-a[0],b[2]-a[2])>.2){head=Math.atan2(b[0]-a[0],b[2]-a[2]);me.rotation.y=head;walk(me,a[1]===b[1]?t*.01:0,a[1]===b[1]?.5:0)}
+  if(p[1]){C.position.y+=p[1];C.lookAt(p[0],p[1]+1,p[2])}
+  if(k===1){const d=anim.done;anim=null;walk(me,0,0);if(d)d()}}
+ if(r){for(const f of r.ticks)f(dt,t);
+  if(r===cab&&lift){liftTick(dt);if(inside===cab){C.position.set(cab.cx-.2,2.75,3.3);C.lookAt(cab.cx+.1,1.25,-1.5);x=anim?x:cab.cx-.3+Math.max(-.6,Math.min(.6,x-cab.cx+.3));z=anim?z:.6}}
+  const mine=views.filter(v=>v.parent===r.g);
+  if(mine.length){const fresh=mine.find(v=>v.fresh);if(fresh)renderView(fresh);else if(frame%(LOW?8:3)===0)renderView(mine[vi++%mine.length])}}
+ // נוף בתוך הבית
+ if(inside&&!r){const mine=views.filter(v=>v.parent===inside.g);if(mine.length){const fresh=mine.find(v=>v.fresh);if(fresh)renderView(fresh);else if(frame%(LOW?10:4)===0)renderView(mine[vi++%mine.length])}}
+ if(r!==cur){cur=r;if(r)for(const v of views)if(v.parent===r.g)v.fresh=true}
+};
+// יציאה מחדרים
+const plain=use;use=function(){if(anim||lift)return;
+ if(inside&&inside.exit){if(Math.hypot(x-inside.cx,z-inside.ez)<3)inside.exit();else say("היציאה ליד השטיח הירוק",2000);return}plain()};$("use").onclick=use;
+window.ROOMS={mk,wipe,enter,outdoors,view,dropViews,escalator,liftDoor,openLift,glide,fade,busy:()=>!!(anim||lift),cab};
+})();
+</script>
+<script>
+// ===== בניינים שנכנסים אליהם: לובי שונה, מעלית, קומות, דלתות דיירים, והבית שלי =====
+(function(){
+const{OX,el,say,rng,hash,beep,label,place,glassM,basic,man}=X,{mk,wipe,enter,outdoors,view,dropViews,liftDoor,glide,fade}=ROOMS;
+const LIFE=window.LIFE,H=LIFE.rooms.home,CX=H.cx;
+const inP=(a,b,q)=>{let c=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const[u,v]=q[i],[d,e]=q[j];if(v>b!==e>b&&a<(d-u)*(b-v)/(e-v)+u)c=!c}return c};
+function doorOf(q){let best=null;for(let i=1;i<q.length;i++){const[a,b]=q[i-1],[c,d]=q[i],l=Math.hypot(c-a,d-b);if(l<3||(best&&l<=best.l))continue;
+  let nx=-(d-b)/l,nz=(c-a)/l;const mx=(a+c)/2,mz=(b+d)/2;if(inP(mx+nx*.5,mz+nz*.5,q)){nx=-nx;nz=-nz}
+  if(polys.some(p=>p!==q&&inP(mx+nx*1.5,mz+nz*1.5,p)))continue;best={l,mx,mz,nx,nz}}
+ if(!best)return null;const{mx,mz,nx,nz}=best,cx=q.reduce((s,p)=>s+p[0],0)/q.length,cz=q.reduce((s,p)=>s+p[1],0)/q.length;
+ // הנקודה מאחורי הבניין, לחלון האחורי
+ let k=1;while(k<60&&inP(mx-nx*k,mz-nz*k,q))k+=1;
+ return{q,cx,cz,mx,mz,nx,nz,x:mx+nx*1.5,z:mz+nz*1.5,front:[mx+nx*1.6,mz+nz*1.6],back:[mx-nx*(k+.6),mz-nz*(k+.6)],yaw:Math.atan2(nx,nz),seed:hash(cx,cz),num:1+hash(cz,cx)%118}}
+const ray=new THREE.Raycaster();
+function floorsOf(b){if(b.floors)return b.floors;
+ const list=S.children.filter(o=>o.isMesh&&!o.isInstancedMesh&&(Array.isArray(o.material)||(window.CHUNKS||[]).includes(o)));
+ ray.set(new THREE.Vector3(b.cx,600,b.cz),new THREE.Vector3(0,-1,0));ray.far=1000;const hit_=ray.intersectObjects(list)[0];
+ let h=hit_?hit_.point.y-(hit_.object.geometry.userData.h&&window.HEIGHT?HEIGHT(b.cx,b.cz):0):0;
+ b.floors=h>4?Math.max(1,Math.min(30,Math.round(h/3.2)-1)):2+b.seed%6;return b.floors}
+const FAM=["כהן","לוי","מזרחי","פרץ","ביטון","אברהם","פרידמן","שפירא","דהן","אזולאי","קליין","ברגר","חדד","גבאי","וייס","רוזנברג","אוחנה","טולדנו","שטרן","מלכה"];
+const WALLS=[0xf1ead9,0xe7eef2,0xe9ddd0,0xdfe8dc,0xf4f0f0,0xd9d4c8,0xcfd8dc,0xf3e5c8],FLOORS=[0xd9d2c3,0x8d6e63,0x455a64,0xbcaaa4,0x6d4c41,0x9e9e9e,0xc9b79c,0x37474f],ACCENT=[0x2e7d8a,0x8e2430,0x1a3a6b,0x2f5d46,0xb5651d,0x4527a0,0x00695c,0x5d4037];
+const STYLES=["אבן ירושלמית","שיש","עץ","באוהאוס","מודרני","גן פנימי"];
+// ---------- לובי ----------
+const lobby=mk("לובי"),hall=mk("קומה");
+let B=null,HOME=null;const HOMEFLOOR=()=>Math.min(3,floorsOf(HOME));
+const liftOpts=at=>{const b=B,f=floorsOf(b);return{at,levels:[["קרקע",0],...Array.from({length:f},(_,i)=>["קומה "+(i+1),i+1])],floorOf:c=>c,view:{from:b.back,yaw:b.yaw+Math.PI},arrive:c=>{B=b;if(c===0)buildLobby(b,true);else buildHall(b,c)}}};
+function plant(r,px,pz,k){part(tube,[0xb5651d,0x777777,0xf2f2f2][k%3],.32,.6,.32,px,.3,pz,r.g);if(k%2)for(const[u,v,w]of[[0,1,0],[.2,1.3,.1],[-.2,1.25,-.1]])part(ball,0x2e7d32,.35,.4,.35,px+u,v,pz+w,r.g);else{part(tube,0x6b5136,.05,1.2,.05,px,1.1,pz,r.g);for(let i=0;i<6;i++){const l=r.box(.9,.04,.18,0x388e3c,px+Math.cos(i)*.4,1.75,pz+Math.sin(i)*.4);l.rotation.set(0,-i,-.35)}}r.block(px,pz,.7,.7)}
+function residentDoor(r,px,pz,ry,n,seed){const g=new THREE.Group();g.position.set(px,0,pz);g.rotation.y=ry;r.g.add(g);const col=[0x5d4037,0x3e2723,0x8d6e63,0x37474f,0x6d1f1f][seed%5];
+ box(1.45,2.55,.06,0x222222,0,1.27,0,g);box(1.25,2.4,.08,col,0,1.2,.02,g);if(seed%2)for(const y of[.7,1.75])box(.8,.7,.02,0x000000+((col>>1)&0x7f7f7f),0,y,.07,g);
+ part(ball,0xd9a441,.06,.06,.06,.45,1.15,.1,g);part(ball,0x111111,.025,.025,.02,0,1.65,.08,g);
+ const mz_=box(.05,.22,.05,0xd9c9a3,.7,1.75,.08,g);mz_.rotation.z=.35;
+ place(label("משפחת "+FAM[seed%FAM.length]+" · "+n,1,.24,"#efe2c0","#3b2414"),0,2.1,.08,0,g);
+ box(1,.03,.55,ACCENT[(seed>>3)%8],0,.02,.4,g);
+ if(seed%4===0)for(let i=0;i<3;i++)box(.22,.12,.3,[0x222222,0x6d4c41,0x1a3a6b][i],-.9-i*.0,.07,.2+i*.35,g);
+ if(seed%5===1){part(tube,0xb5651d,.18,.35,.18,.95,.18,.3,g);part(ball,0x388e3c,.25,.3,.25,.95,.55,.3,g)}
+ const fx=px+Math.sin(ry)*.9,fz=pz+Math.cos(ry)*.9;
+ r.spot(fx,fz,"דלת של דיירים: צלצול",()=>{beep(660,.35);setTimeout(()=>beep(520,.5),300);setTimeout(()=>say(["אין מענה","מי שם? אנחנו לא מצפים לאורחים","רגע... אבא לא בבית עכשיו","שלום, נראה שטעית בדלת","זו דירה של דיירים, אי אפשר להיכנס"][Math.floor(Math.random()*5)]),900)})}
+function buildLobby(b,fromLift){B=b;wipe(lobby);dropViews(lobby.g);const r=lobby,R_=rng(b.seed),st=b.seed%6,wall=WALLS[b.seed%8],floor=FLOORS[(b.seed>>3)%8],acc=ACCENT[(b.seed>>6)%8],f=floorsOf(b);
+ r.shell(floor,wall);r.mat();
+ for(let i=-6;i<=6;i+=2.4)for(let j=-6;j<=6;j+=2.4)if((Math.round(i+j)/1)%2)r.box(1.15,.01,1.15,st===1?0xeeeeee:(floor>>1)&0x7f7f7f,i,.006,j);
+ r.label("רחוב · בניין "+b.num+" · "+f+" קומות",5,.6,-3.6,3.15,-7.8,0,"#20262c","#ffd23f");
+ liftDoor(r,0,-7.75,()=>liftOpts(0));
+ // תיבות דואר
+ const n=Math.min(24,f*4);r.box(.12,1.6,Math.ceil(n/4)*.55+.2,0x8a8f96,-7.8,1.4,-3.5);for(let i=0;i<n;i++)r.box(.1,.32,.48,i%7===3?0x78909c:0xb0bec5,-7.7,.85+(i%4)*.37,-3.5-Math.ceil(n/4)*.275+.27+Math.floor(i/4)*.55);
+ r.spot(-6.8,-3.5,"תיבות דואר",()=>say(["בתיבה שלך: חשבון חשמל. משולם","פרסומת למשלוח מצרכים","מכתב מוועד הבית: ניקיון ביום ראשון","התיבה ריקה"][Math.floor(Math.random()*4)]));
+ if(st===0){for(let i=-7;i<8;i+=1.2)for(let y=.4;y<3.4;y+=.55)r.box(1.1,.48,.06,[0xd9c29a,0xcdb489,0xe3d0aa][Math.floor(R_()*3)],i,y,-7.83+.001*y);
+  r.box(2.4,.45,.7,0x8a5a2b,5,.25,-3);r.block(5,-3,2.4,.7);plant(r,6.8,-6.8,1);plant(r,-6.8,-6.8,0)}
+ else if(st===1){for(const[px,pz]of[[-4,-3],[4,-3],[-4,3],[4,3]]){part(tube,0xf5f5f5,.3,3.6,.3,px,1.8,pz,r.g);part(tube,0xd9a441,.4,.15,.4,px,3.5,pz,r.g);r.block(px,pz,.6,.6)}
+  part(tube,0xcfd8dc,1.2,.4,1.2,0,.2,0,r.g);part(tube,0x4fc3f7,1.05,.42,1.05,0,.22,0,r.g);const drops_=[];for(let i=0;i<14;i++)drops_.push(part(ball,0xaee6ff,.05,.09,.05,0,1,0,r.g));r.block(0,0,2.2,2.2);
+  r.ticks.push((dt,t)=>drops_.forEach((d,i)=>{const k=(t*.0006+i/14)%1,a=i*2.4;d.position.set(Math.cos(a)*k*.9,.4+Math.sin(k*3.14)*1.2,Math.sin(a)*k*.9)}))}
+ else if(st===2){for(let i=-7.6;i<8;i+=.7)r.box(.4,3.4,.08,i%1.4>0?0x8d6e63:0xa1887f,i<-1.4||i>1.4?i:8,1.7,-7.82);
+  for(const px of[3.4,6]){r.box(1.6,.5,1.4,acc,px,.3,2);r.box(1.6,.8,.35,acc,px,.7,2.7);r.block(px,2,1.6,1.4)}r.box(1,.45,.6,0x6d4c41,4.7,.25,.2);r.block(4.7,.2,1,.6);plant(r,7,5,0)}
+ else if(st===3){ // באוהאוס: חלון תרמומטר ומדרגות מעוקלות
+  for(let y=.6;y<3.4;y+=.4)r.box(1.4,.3,.06,0xbfe3f5,5,y,-7.82);for(let i=0;i<9;i++){const a=i*.17;r.box(2,.22,.5,0xeeeeee,6-Math.cos(a)*1.2,.11+i*.22,-2-i*.4)}r.block(5.4,-3.8,2.6,4);
+  r.box(.2,1.1,4.2,0x222222,3.9,.6,-3.8);plant(r,6.8,4,2)}
+ else if(st===4){ // מודרני: שומר, מסך ותאורה
+  r.box(2.6,1.1,.9,0x263238,4.6,.55,-2);r.block(4.6,-2,2.6,.9);r.man(b.seed%97,4.6,-3,0);r.box(.6,.4,.06,0x111111,5.2,1.3,-2);for(const px of[-7.75,7.75])r.box(.06,.12,13,basic(0x80d8ff),px,3.1,0);
+  r.spot(4.6,-.8,"לדבר עם השומר",()=>say("שלום! המעלית מאחורה. בקומות יש רק דירות של דיירים",4000))}
+ else{for(let i=0;i<9;i++)plant(r,i<5?-6.8:6.8,-1+(i%5)*1.5,i);r.box(3,.08,2,0x2e7d32,0,.05,0);r.box(2.2,.45,.7,0x8a5a2b,0,.3,-1.6);r.block(0,-1.6,2.2,.7)}
+ // פרטים משתנים
+ if(R_()<.6){r.box(.08,2,2.4,0x555b66,7.8,1.6,2);r.box(.06,1.85,2.25,0xcfe8f5,7.74,1.6,2)}
+ if(R_()<.5){for(let i=0;i<3;i++){const g=new THREE.Group();g.position.set(-6.6,0,2+i*1.1);r.g.add(g);for(const d of[-.45,.45]){const w=part(new THREE.TorusGeometry(.32,.04,6,18),0x222222,1,1,1,d,.35,0,g)}box(.9,.05,.05,ACCENT[i*2],0,.55,0,g);box(.05,.45,.05,0x222222,.35,.75,0,g)}r.block(-6.6,3.1,1.4,3.4)}
+ r.box(1.2,.9,.05,0x8d6e63,-6,2,-7.8);r.box(1,.7,.02,0xfff8e1,-6,2,-7.76);
+ if(f>1)residentDoor(r,-7.83,5,Math.PI/2,1,b.seed+1);
+ residentDoor(r,7.83,-4.5,-Math.PI/2,2,b.seed+2);
+ // דלת זכוכית ליציאה עם נוף לרחוב
+ for(const px of[-1.5,1.5])r.box(.15,3,.15,0x444444,px,1.5,7.9);
+ view(r.g,2.6,2.4,-4.6,1.6,-7.8,0,b.front,b.yaw,0);
+ r.box(2.8,2.6,.05,0x444444,-4.6,1.6,-7.84);
+ if(b===HOME)r.label("הבית שלי בקומה "+HOMEFLOOR(),3,.5,4,2.4,-7.8,0,"#2e7d32");
+ r.focus=b.front;r.exit=()=>fade(()=>outdoors(b.x,b.z));
+ enter(r,0,fromLift?-5.8:5.4,fromLift?0:Math.PI)}
+function buildHall(b,n){B=b;wipe(hall);dropViews(hall.g);const r=hall,wall=WALLS[(b.seed+3)%8],floor=FLOORS[(b.seed>>5)%8],acc=ACCENT[(b.seed>>2)%8];
+ r.shell(floor,wall);r.label("קומה "+n,2,.6,3.4,2.9,-7.8,0,"#20262c","#ffd23f");r.box(15.6,.25,.05,acc,0,1,-7.82);
+ liftDoor(r,0,-7.75,()=>liftOpts(n));
+ const home=b===HOME&&n===HOMEFLOOR();let num=(n-1)*4+1;
+ const places=[[-7.83,-4,Math.PI/2],[-7.83,1,Math.PI/2],[7.83,-4,-Math.PI/2],[7.83,1,-Math.PI/2]];
+ places.forEach(([px,pz,ry],i)=>{if(home&&i===2){myDoor(r,px,pz,ry);num++;return}residentDoor(r,px,pz,ry,num++,b.seed+n*7+i*13)});
+ // חלונות: לפנים ולאחור, לפי הקומה
+ for(const[px,from,yaw,t]of[[-4.2,b.front,b.yaw,"נוף לרחוב"],[4.6,b.back,b.yaw+Math.PI,"נוף לחצר"]]){r.box(3.3,2,.05,0x444444,px,1.55,-7.85);view(r.g,3.1,1.8,px,1.55,-7.8,0,from,yaw,n);r.label(t+" · קומה "+n,2.2,.32,px,.38,-7.8,0)}
+ if(b.seed%2){r.box(1.6,.45,.6,0x8a5a2b,-4.2,.25,-6.8);r.block(-4.2,-6.8,1.6,.6)}
+ r.box(1.6,.05,6,acc,0,.03,0);
+ r.box(1.4,.1,3,0x555b66,6,.05,6);for(let i=0;i<6;i++)r.box(1.4,.18,.35,0x9e9e9e,6,.1+i*.16,4.6+i*.35);r.block(6,6,1.5,3.2);r.label("חדר מדרגות",1.6,.4,5.2,2.3,5,-Math.PI/2);
+ r.spot(4.6,4.6,"לרדת במדרגות לקומה "+(n-1||"קרקע"),()=>fade(()=>n>1?buildHall(b,n-1):buildLobby(b,true)));
+ r.focus=b.front;r.exit=null;r.ez=99;enter(r,0,-2.6,Math.PI)}
+// ---------- הדלת של הבית ----------
+function myDoor(r,px,pz,ry){const g=new THREE.Group();g.position.set(px,0,pz);g.rotation.y=ry;r.g.add(g);box(1.5,2.6,.05,0x111111,0,1.3,-.01,g);
+ const hinge=new THREE.Group();hinge.position.set(-.65,0,.04);g.add(hinge);box(1.3,2.45,.08,0x2e7d32,.65,1.22,0,hinge);part(ball,0xffd54f,.07,.07,.07,1.12,1.15,.08,hinge);
+ place(label("הבית שלי",1.1,.3,"#ffd54f","#1b3b1d"),.65,1.95,.06,0,hinge);const m=box(.05,.22,.05,0xd9c9a3,.75,1.75,.08,g);m.rotation.z=.35;box(1.1,.03,.6,0x6d4c41,0,.02,.45,g);
+ let open=-1;r.ticks.push(dt=>{if(open<0){hinge.rotation.y=0;return}open+=dt;hinge.rotation.y=-Math.min(1.6,open*2);if(open>1){open=-1;fade(goHome)}});
+ r.spot(px+Math.sin(ry)*1,pz+Math.cos(ry)*1,"לפתוח את הדלת של הבית",()=>{if(open<0){open=0;beep(300,.1,"square");say("פתחת עם המפתח",1500)}})}
+function goHome(){H.g=H.g||(()=>{const g=new THREE.Group();g.position.x=CX;S.add(g);return g})();windows();H.focus=HOME.front;H.exit=leaveHome;H.ez=7;enter(H,0,5.4)}
+function leaveHome(){fade(()=>{B=HOME;buildHall(HOME,HOMEFLOOR());x=hall.cx+6.4;z=-4;head=-Math.PI/2})}
+let winKey="";
+function windows(){const n=HOMEFLOOR(),key=HOME.seed+":"+n;if(key===winKey)return;winKey=key;dropViews(H.g);for(const c of H.g.children.slice())H.g.remove(c);
+ const side=view(H.g,5,1.9,-7.74,2.1,2.4,Math.PI/2,HOME.front,HOME.yaw,n);for(const k of[-1.66,0,1.66])box(.06,2,.08,0xf4f4f4,-7.71,2.1,2.4+k,H.g);box(.3,.08,5.2,0xf4f4f4,-7.65,1.1,2.4,H.g)}
+window.HOMEWIN=()=>{winKey="";if(inside===H)windows()};
+window.BUILDING={home:()=>HOME,doorOf,current:()=>B};
+// ---------- דלתות כניסה ברחוב ----------
+const out=[];let at=null;
+function streetDoors(){at=[x,z];for(const d of out)X.free(d.g);out.length=0;
+ const near=polys.filter(q=>!q.noDoor&&Math.hypot(q[0][0]-x,q[0][1]-z)<70).sort((a,b)=>Math.hypot(a[0][0]-x,a[0][1]-z)-Math.hypot(b[0][0]-x,b[0][1]-z));
+ if(!HOME){const all=polys.filter(q=>!q.noDoor).map(q=>[q,Math.hypot(q[0][0]-OX,q[0][1])]).sort((a,b)=>a[1]-b[1]);for(const[q]of all){const d=doorOf(q);if(d&&Math.hypot(d.x-OX,d.z)>8){HOME=d;break}}}
+ const list=near.slice(0,LOW?14:22).map(doorOf).filter(Boolean).map(d=>HOME&&d.seed===HOME.seed?HOME:d);if(HOME&&!list.includes(HOME)&&Math.hypot(HOME.x-x,HOME.z-z)<90)list.push(HOME);
+ for(const d of list){const g=new THREE.Group();g.position.set(d.mx+d.nx*.2,0,d.mz+d.nz*.2);g.rotation.y=d.yaw;S.add(g);const mine=d===HOME,acc=mine?0x2e7d32:ACCENT[d.seed%8];
+  box(2.3,3,.12,acc,0,1.5,0,g);box(1.7,2.5,.14,0x263238,0,1.25,0,g);for(const s of[-.42,.42]){box(.78,2.35,.04,glassM,s,1.22,.08,g);box(.05,.5,.06,0xd9a441,s*.3,1.15,.11,g)}
+  box(2.8,.1,.9,acc,0,3.1,.4,g);box(.22,.35,.05,0xb0bec5,1.0,1.35,.08,g);
+  place(label(mine?"הבית שלי":"כניסה "+d.num,1.6,.4,mine?"#2e7d32":"#20262c"),0,3.42,.1,0,g);box(2.4,.08,1,0x9e9e9e,0,.04,.5,g);
+  if(mine){part(ball,basic(0xffd54f),.2,.2,.2,-1.3,2.6,.2,g)}
+  out.push({g,d})}
+ const hm=LIFE.marks.find(m=>m.kind==="home");if(hm&&HOME)hm.p=[HOME.x,HOME.z]}
+const go=el("button","",null,"position:fixed;display:none;z-index:16;left:50%;transform:translateX(-50%);bottom:295px;background:#5e35b1;white-space:nowrap");
+const prev=extra;extra=(dt,t)=>{prev(dt,t);let t_="",f=null;
+ if(real&&!inside&&mode==="walk"){if(!at||Math.hypot(x-at[0],z-at[1])>22||!out.length&&frame%60===0)streetDoors();
+  const d=out.find(o=>Math.hypot(x-o.d.x,z-o.d.z)<2.8);if(d){t_=d.d===HOME?"🏠 להיכנס לבניין שלי":"להיכנס לבניין "+d.d.num;f=()=>fade(()=>buildLobby(d.d,false))}}
+ for(const o of out)o.g.visible=real;
+ go.style.display=t_?"block":"none";if(t_){go.textContent=t_;go.onclick=f}};
+})();
+</script>
+<script>
+// ===== הבית: הגדלה, הזזת רהיטים, אוכל מגוון וטלוויזיה =====
+(function(){
+const{el,say,rng,label,place,basic}=X,HS=window.HOUSE,st=HS.st,H=HS.H,CX=H.cx;
+const save=()=>{try{localStorage.setItem("tal_home",JSON.stringify(st))}catch(e){}};
+const{choose}=window.LIFE;
+// ---------- הגדלת הבית ----------
+st.level=st.level||0;const built=[];
+const LEVELS=[["אגף ימין: פינת אוכל גדולה",300],["אגף שמאל: חדר שינה נוסף",600]];
+const findWall=px=>S.children.find(m=>m.geometry===unit&&Math.abs(m.position.x-px)<.01&&Math.abs(m.scale.x-.3)<.01&&Math.abs(m.scale.z-16)<.01);
+function expand(n){if(built[n])return;const s=n===0?1:-1,old=findWall(CX+8*s);if(!old)return;built[n]=true;const W=6;
+ // הקיר הישן נפתח, נשארים שני עמודי פתח
+ old.position.x=CX+s*(8+W);
+ const g=new THREE.Group();g.position.x=CX;S.add(g);const b=(w,h,d,c,px,py,pz)=>box(w,h,d,c,px,py,pz,g),sol=(px,pz,w,d)=>H.solid.push([CX+px,pz,w/2,d/2]);
+ b(W,.2,16,n?0x8d6e63:0xbca88c,s*(8+W/2),-.1,0);b(W,3.8,.3,0xefe9dc,s*(8+W/2),1.9,-8);for(const pz of[-6.9,6.9]){b(.3,3.8,2.2,0xefe9dc,s*8,1.9,pz);sol(s*8,pz,.3,2.2)}b(.3,.5,11.6,0xefe9dc,s*8,3.55,0);
+ if(n===0){H.hr=13.6;H.camr=13;b(3,.12,5.5,0x6d4c41,11,.95,0);for(const a of[-1.2,1.2])for(const k of[-2.4,2.4])b(.14,.95,.14,0x5d4037,11+a,.47,k);
+  for(const a of[-2,2])for(const k of[-1.8,0,1.8]){b(.7,.1,.7,0x8a5a2b,11+a,.55,k);b(.1,.9,.7,0x8a5a2b,11+a*1.16,1,k);b(.5,.5,.5,0x4e342e,11+a,.27,k)}sol(11,0,4.6,5.6);
+  b(3.6,1.1,.8,0x5d4037,11,.55,-7.4);for(let i=0;i<5;i++)part(tube,0xcfd8dc,.08,.4,.08,9.8+i*.6,1.3,-7.4,g);sol(11,-7.4,3.6,.8);
+  const br=part(ball,0xd8a048,.5,.22,.28,11,1.12,0,g)}
+ else{H.hl=13.6;H.camx=13;H.camr=H.camr||7;for(const k of[-5.2,3.4]){b(3.2,.4,2.2,0x6d4c41,-11.6,.2,k);b(3,.25,2,0xf7f7f7,-11.6,.52,k);b(2,.12,2,k<0?0x2e7d8a:0xb23a30,-11.1,.68,k);b(.6,.2,1.3,0xffffff,-12.8,.74,k);b(.15,1.2,2.2,0x6d4c41,-13.3,.6,k);sol(-11.6,k,3.2,2.2)}
+  b(2,2.8,.8,0x8a5a2b,-11,1.4,-7.4);sol(-11,-7.4,2,.8);b(3,.04,3,0x1a3a6b,-10.8,.03,-.8)}}
+for(let n=0;n<st.level;n++)expand(n);
+const grow=()=>choose("🏗️ להגדיל את הבית",LEVELS.map(([n,p],i)=>[st.level>i?"✓ "+n:n+" | "+p+" ₪",async()=>{if(st.level>i)return say("כבר בנוי");if(st.level<i)return say("קודם צריך את ההרחבה הראשונה");if(!await HS.pay(p))return;st.level=i+1;save();expand(i);say("השיפוץ הסתיים! הבית גדל")}]));
+// ---------- הזזת רהיטים ----------
+const NAMES={rug:"שטיח",plant:"עציץ",pic:"תמונה",lamp:"מנורה",clock:"שעון",books:"ארון ספרים",candle:"פמוטים",chair:"כורסה",desk:"שולחן כתיבה",tv:"טלוויזיה",coffee:"שולחן קפה",menorah:"חנוכייה",kiddush:"גביע קידוש",mirror:"מראה",grand:"שעון מטוטלת",heater:"תנור חימום",bench:"ספסל",sefarim:"ספרי קודש"};
+st.pos=st.pos||{};
+const rect=s=>s.slice();
+function apply(id){const g=HS.made[id];if(!g)return;const o=st.pos[id]||[0,0,0];
+ if(!g.userData.pivot){const c=new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3());const lx=c.x-CX,lz=c.z;for(const m of g.children){m.position.x-=lx;m.position.z-=lz}
+  g.userData.pivot=[lx,lz];g.userData.solid0=(g.userData.solids||[]).map(rect);g.userData.live=g.userData.solids||[]}
+ const[px,pz]=g.userData.pivot;g.position.set(CX+px+o[0],0,pz+o[1]);g.rotation.y=o[2]*Math.PI/2;
+ g.userData.live.forEach((s,i)=>{const a=g.userData.solid0[i],rx=a[0]-CX-px,rz=a[1]-pz,c=Math.cos(g.rotation.y),n=Math.sin(g.rotation.y);s[0]=CX+px+o[0]+rx*c+rz*n;s[1]=pz+o[1]-rx*n+rz*c;s[2]=o[2]%2?a[3]:a[2];s[3]=o[2]%2?a[2]:a[3]})}
+for(const id in st.pos)apply(id);
+const bar=el("div","",null,"position:fixed;display:none;z-index:28;left:8px;right:8px;bottom:8px;background:#10161df5;border-radius:18px;padding:10px;text-align:center;direction:ltr");
+function move(id){bar.textContent="";el("div","מזיזים: "+NAMES[id],bar,"direction:rtl;font-weight:bold");
+ const act_=(t,f)=>{const b=el("button",t,bar,"margin:4px;min-width:52px");b.onclick=()=>{const o=st.pos[id]||(st.pos[id]=[0,0,0]);f(o);const g=HS.made[id];apply(id);const p=g.position,lo=CX-(H.hl||7.6)+.3,hi=CX+(H.hr||7.6)-.3;
+   if(p.x<lo)o[0]+=lo-p.x;if(p.x>hi)o[0]-=p.x-hi;if(p.z<-7.4)o[1]+=-7.4-p.z;if(p.z>7.4)o[1]-=p.z-7.4;apply(id);save()}};
+ act_("⬅️",o=>o[0]-=.5);act_("⬆️",o=>o[1]-=.5);act_("⬇️",o=>o[1]+=.5);act_("➡️",o=>o[0]+=.5);act_("🔄 לסובב",o=>o[2]=(o[2]+1)%4);act_("↩️ למקום",o=>{o[0]=o[1]=o[2]=0});
+ el("button","✓ סיום",bar,"margin:4px;background:#00897b").onclick=()=>bar.style.display="none";bar.style.display="block"}
+const arrange=()=>{const list=st.owned.filter(id=>NAMES[id]&&HS.made[id]);if(!list.length)return say("אין עדיין רהיטים להזזה. אפשר לקנות בחנות");choose("🪑 מה להזיז?",list.map(id=>[NAMES[id],()=>move(id)]))};
+H.spots.push([0,6.2,"לסדר ולהזיז רהיטים",arrange],[2.4,6.4,"להגדיל את הבית",grow]);
+// ---------- אוכל שנראה כמו אוכל ----------
+let seed=7;
+function dish(name){const R_=rng(seed=seed*31%100003+11),g=new THREE.Group(),p=(geo,c,w,h,d,x_,y,z_)=>part(geo,c,w,h,d,x_,y,z_,g),j=()=>R_()*.3-.15;
+ const plate=[0xffffff,0xe3f2fd,0xfff8e1,0xf3e5f5][Math.floor(R_()*4)];p(tube,plate,.3,.03,.3,0,.015,0);p(tube,0xdddddd,.22,.032,.22,0,.018,0);
+ const bits=(n,c,s,y,r)=>{for(let i=0;i<n;i++){const a=R_()*6.3,d=R_()*(r||.18);p(ball,c[Math.floor(R_()*c.length)],s,s*.8,s,Math.cos(a)*d,y||.07,Math.sin(a)*d)}};
+ if(/חביתה/.test(name)){p(tube,0xffd54f,.17,.035,.14,-.06,.05,0);bits(6,[0x2e7d32,0xc62828],.018,.075,.12);for(let i=0;i<7;i++)box(.05,.05,.05,[0xe53935,0x43a047,0xaed581][i%3],.12+j()*.4,.07,j(),g)}
+ else if(/כריך/.test(name)){for(const s of[-.1,.1]){box(.18,.05,.24,0xc98b45,s,.06,0,g);box(.19,.02,.25,0xffd54f,s,.095,0,g);box(.19,.015,.25,0x66bb6a,s,.112,0,g);box(.18,.05,.24,0xd9a05b,s,.145,0,g)}}
+ else if(/פסטה/.test(name)){for(let i=0;i<22;i++){const t=new THREE.Mesh(new THREE.TorusGeometry(.05+R_()*.04,.012,5,10),mat(0xf2d16b));t.position.set(j()*.7,.05+i*.004,j()*.7);t.rotation.set(1.2+j(),j()*9,0);g.add(t)}bits(8,[0xb71c1c],.035,.14,.1);p(ball,0x2e7d32,.04,.012,.025,0,.19,0)}
+ else if(/מרק/.test(name)){p(tube,plate,.24,.14,.24,0,.09,0);p(tube,0xe8952f,.21,.02,.21,0,.165,0);bits(12,[0xef6c00,0x7cb342,0xfff176],.028,.175,.16);box(.04,.02,.34,0xcfd8dc,.36,.04,0,g)}
+ else if(/עוף/.test(name)){bits(40,[0xfffde7,0xfff9c4],.028,.05,.15);p(ball,0xb5651d,.14,.08,.09,.06,.12,.02);p(tube,0xf5f0e0,.018,.12,.018,.2,.12,.02).rotation.z=1.57;bits(5,[0x43a047],.022,.07,.22)}
+ else if(/פנקייק/.test(name)){for(let i=0;i<4;i++)p(tube,i%2?0xd99a4e:0xc8862f,.16-i*.008,.035,.16-i*.008,j()*.1,.05+i*.037,j()*.1);p(tube,0x8d5a12,.09,.012,.09,0,.2,0);bits(3,[0xc62828],.035,.23,.06)}
+ else if(/פיצה/.test(name)){p(tube,0xd9a05b,.32,.04,.32,0,.05,0);p(tube,0xffca28,.28,.045,.28,0,.052,0);bits(9,[0xc62828,0x8e1b1b],.038,.075,.23);bits(6,[0x2e7d32,0x222222],.02,.09,.23);for(let i=0;i<3;i++){const c=box(.62,.004,.012,0x8d5a12,0,.098,0,g);c.rotation.y=i*1.05}}
+ else if(/פלאפל/.test(name)){p(ball,0xe2b873,.19,.07,.17,-.04,.08,0);bits(5,[0x8d6e27,0x6d5a1f],.05,.14,.1);bits(9,[0xe53935,0x7cb342,0x8e24aa,0xfff9c4],.025,.13,.15);p(tube,0xf5f5f5,.05,.07,.05,.2,.07,.12)}
+ else if(/חלה|לחמני|בורקס|עוגה/.test(name)){if(/חלה/.test(name))for(let i=0;i<6;i++)p(ball,i%2?0xc8862f:0xb5751f,.07,.06,.09,-.18+i*.072,.08,(i%2-.5)*.05);else if(/עוגה/.test(name))for(let i=0;i<8;i++)p(ball,i%2?0x5d3a1a:0xc8862f,.07,.07,.07,Math.cos(i*.785)*.14,.08,Math.sin(i*.785)*.14);else for(let i=0;i<4;i++)p(ball,0xd99a4e,.09,.06,.09,(i%2-.5)*.2,.07,(Math.floor(i/2)-.5)*.2)}
+ else{p(ball,0x8d5524,.12,.07,.1,-.08,.08,-.05);bits(14,[0xfdd835,0xffb300],.03,.06,.1);bits(8,[0x43a047],.03,.07,.22);p(tube,0x90caf9,.06,.15,.06,.34,.08,-.1)}
+ return g}
+const table=new THREE.Group();table.position.set(CX+4.6,.95,-3);S.add(table);let key="";
+function served(){const k=st.table.map(t=>t[0]).join("|");if(k===key)return;key=k;while(table.children.length)table.remove(table.children[0]);
+ st.table.slice(0,6).forEach(([n],i)=>{const d=dish(n);d.position.set(-.78+(i%3)*.78,0,i<3?-.33:.33);table.add(d)})}
+let eating=null;
+window.EATFX=name=>{if(eating)S.remove(eating.g);const g=dish(name);S.add(g);eating={g,t:0}};
+// ---------- טלוויזיה שעובדת ----------
+const cv=document.createElement("canvas");cv.width=384;cv.height=216;const c=cv.getContext("2d"),tex=new THREE.CanvasTexture(cv);
+const CH=["נוף ים","אקווריום","מצלמת רחוב חיה","מזג אוויר ושעה","נסיעה בהרים"];let screen=null,street=null,temp=null;
+function draw(t){const n=st.tvChannel%CH.length,W=384,Hh=216,s=t/1000;
+ const grad=(a,b,y0,y1)=>{const g=c.createLinearGradient(0,y0,0,y1);g.addColorStop(0,a);g.addColorStop(1,b);return g};
+ if(n===0){c.fillStyle=grad("#ff9e6d","#ffd8a0",0,120);c.fillRect(0,0,W,120);c.fillStyle="#fff3b0";c.beginPath();c.arc(280,95,28,0,7);c.fill();c.fillStyle=grad("#1d6f9e","#06304a",120,Hh);c.fillRect(0,120,W,96);
+  for(let i=0;i<7;i++){c.strokeStyle="rgba(255,255,255,"+(.15+i*.06)+")";c.lineWidth=2;c.beginPath();for(let x_=0;x_<=W;x_+=8)c[x_?"lineTo":"moveTo"](x_,128+i*13+Math.sin(x_*.05+s*2+i)*4);c.stroke()}
+  const bx=(s*14)%460-40;c.fillStyle="#5d4037";c.fillRect(bx,138+Math.sin(s*2)*2,44,9);c.fillStyle="#fff";c.beginPath();c.moveTo(bx+22,96);c.lineTo(bx+22,136);c.lineTo(bx+46,136);c.fill()}
+ else if(n===1){c.fillStyle=grad("#0a6c9e","#021c30",0,Hh);c.fillRect(0,0,W,Hh);c.fillStyle="#c9a86a";c.fillRect(0,196,W,20);for(let i=0;i<9;i++){c.strokeStyle="#2e9d56";c.lineWidth=5;c.beginPath();c.moveTo(20+i*44,200);c.quadraticCurveTo(20+i*44+Math.sin(s*1.5+i)*18,165,20+i*44,130+i%3*14);c.stroke()}
+  ["#ff8f00","#ffd600","#e53935","#00e5ff","#ea80fc","#fff"].forEach((col,i)=>{const d=i%2?1:-1,fx=((s*(22+i*7)*d+i*83)%460+460)%460-40,fy=35+i*25+Math.sin(s*2+i)*9;c.fillStyle=col;c.beginPath();c.ellipse(fx,fy,17,9,0,0,7);c.fill();c.beginPath();c.moveTo(fx-14*d,fy);c.lineTo(fx-30*d,fy-9);c.lineTo(fx-30*d,fy+9);c.fill();c.fillStyle="#000";c.fillRect(fx+8*d,fy-3,3,3)});
+  c.fillStyle="rgba(255,255,255,.5)";for(let i=0;i<20;i++){c.beginPath();c.arc(40+(i*97)%310,Hh-((s*30+i*31)%Hh),2+i%3,0,7);c.fill()}}
+ else if(n===3){c.fillStyle="#0f2c4c";c.fillRect(0,0,W,Hh);c.fillStyle="#fff";c.textAlign="center";c.direction="rtl";c.font="bold 30px Arial";c.fillText("תל אביב",192,45);c.font="bold 62px Arial";c.fillText(new Date().toLocaleTimeString("he-IL",{timeZone:"Asia/Jerusalem",hour:"2-digit",minute:"2-digit"}),192,115);c.font="24px Arial";c.fillStyle="#ffd23f";c.fillText(WEATHER[weather]+(temp!==null?" · "+Math.round(temp)+"°":""),192,160);c.fillStyle="#9fd3ff";c.fillText("בעיר המשחק: שעה "+Math.floor(hour)+":00",192,196)}
+ else if(n===4){c.fillStyle=grad("#7ec8ff","#dff3ff",0,130);c.fillRect(0,0,W,Hh);[["#8aa6c1",.4,110,34],["#5c8a63",1,135,26],["#3f6b45",2.2,160,18]].forEach(([col,v,y,a],k)=>{c.fillStyle=col;c.beginPath();c.moveTo(0,Hh);for(let x_=0;x_<=W;x_+=8){const u=x_+s*30*v;c.lineTo(x_,y+Math.sin(u*.02+k)*a+Math.sin(u*.047)*a*.4)}c.lineTo(W,Hh);c.fill()});
+  c.fillStyle="#444";c.fillRect(0,186,W,30);c.fillStyle="#fff";for(let i=0;i<6;i++)c.fillRect(((i*80-s*120)%480+480)%480-40,200,34,3);c.fillStyle="#c62828";c.fillRect(160,170,70,22);c.fillRect(176,157,38,15);c.fillStyle="#111";for(const x_ of[175,215]){c.beginPath();c.arc(x_,194,9,0,7);c.fill()}}
+ c.fillStyle="#0008";c.fillRect(0,0,W,22);c.fillStyle="#fff";c.font="bold 14px Arial";c.textAlign="right";c.direction="rtl";c.fillText(CH[n],W-8,16);tex.needsUpdate=true}
+function makeScreen(){const g=HS.made.tv;if(!g||screen)return;const piv=g.userData.pivot||[0,0];screen=new THREE.Mesh(new THREE.PlaneGeometry(2,1.15),new THREE.MeshBasicMaterial({map:tex,toneMapped:false}));screen.position.set(7.64-piv[0],2.25,4.5-piv[1]);screen.rotation.y=-Math.PI/2;g.add(screen)}
+window.TVMENU=()=>{if(!st.owned.includes("tv"))return say("צריך לקנות טלוויזיה בחנות לפני שאפשר לצפות");makeScreen();
+ choose("📺 מה להציג?",[...CH.map((n,i)=>[n+(st.tvOn&&st.tvChannel===i?" ●":""),()=>{st.tvChannel=i;st.tvOn=true;save();if(i===2)startStreet();if(i===3&&temp===null)fetch("https://api.open-meteo.com/v1/forecast?latitude=32.08&longitude=34.78&current=temperature_2m").then(r=>r.json()).then(d=>temp=d.current.temperature_2m).catch(()=>{})}]),["כיבוי",()=>{st.tvOn=false;save()}]])};
+function startStreet(){if(!street){const home=window.BUILDING.home();if(!home)return;const hold=new THREE.Group();street={hold,v:ROOMS.view(hold,2,1.15,0,0,0,0,home.front,home.yaw,1)}}}
+let last_=0,sv=0;
+const prev=extra;extra=(dt,t)=>{prev(dt,t);served();
+ if(eating){eating.t+=dt;const k=eating.t;eating.g.visible=true;eating.g.position.set(x+Math.sin(head)*.5,1.25+Math.abs(Math.sin(k*5))*.3,z+Math.cos(head)*.5);eating.g.scale.setScalar(Math.max(.05,1-k/2.6));
+  const L=me.userData.limbs;if(L[3])L[3].rotation.x=-1.3-Math.abs(Math.sin(k*5))*.9;if(k>2.5){S.remove(eating.g);eating=null;walk(me,0,0)}}
+ if(inside!==H){return}
+ makeScreen();if(!screen)return;screen.visible=true;
+ if(!st.tvOn){screen.visible=false;return}
+ if(st.tvChannel===2){startStreet();if(street){screen.material.map=street.v.rt.texture;if(frame%5===0)RENDERVIEW(street.v);return}}
+ if(screen.material.map!==tex){screen.material.map=tex}if(t-last_>90){last_=t;draw(t)}};
+})();
+</script>
+<script>
+// ===== חנויות עם סל ומוכר, תחנה מרכזית ודיזנגוף סנטר =====
+(function(){
+const{OX,el,say,toW,rng,beep,label,place,glassM,basic,man}=X,{mk,wipe,enter,outdoors,view,dropViews,escalator,liftDoor,openLift,glide,fade}=ROOMS;
+const HS=window.HOUSE,st=HS.st;
+// ---------- מוצרים ----------
+function product(kind,col){const g=new THREE.Group(),p=(geo,c,w,h,d,x_,y,z_)=>part(geo,c,w,h,d,x_||0,y,z_||0,g),b=(w,h,d,c,x_,y,z_)=>box(w,h,d,c,x_||0,y,z_||0,g);
+ if(kind==="bottle"){p(tube,col,.1,.3,.1,0,.15);p(tube,col,.04,.1,.04,0,.35);p(tube,0x1565c0,.045,.04,.045,0,.42);p(tube,0x42a5f5,.102,.1,.102,0,.16)}
+ else if(kind==="loaf"){const m=p(ball,col,.2,.13,.13,0,.12);for(const s of[-.08,0,.08])b(.02,.02,.16,0xf5d9a0,s,.245)}
+ else if(kind==="eggs"){b(.36,.08,.24,col,0,.04);for(let i=0;i<6;i++)p(ball,0xfff3e0,.05,.06,.05,-.11+(i%3)*.11,.11,-.055+Math.floor(i/3)*.11)}
+ else if(kind==="veg"){b(.36,.12,.28,0x8a5a2b,0,.06);[0xe53935,0x43a047,0xfb8c00,0xe53935,0x7cb342].forEach((c,i)=>p(ball,c,.075,.075,.075,-.11+(i%3)*.11,.16,-.06+Math.floor(i/3)*.12));p(tube,0x2e7d32,.04,.3,.04,0,.2).rotation.z=1.3}
+ else if(kind==="wedge"){const s=p(tube,col,.2,.14,.2,0,.07);for(let i=0;i<4;i++)p(ball,0xf9a825,.025,.01,.025,Math.cos(i*1.7)*.11,.145,Math.sin(i*1.7)*.11)}
+ else if(kind==="bag"){p(ball,col,.15,.2,.11,0,.2);p(tube,col,.06,.07,.08,0,.42);b(.16,.1,.02,0xffffff,0,.2,.11)}
+ else if(kind==="box"){b(.24,.36,.12,col,0,.18);b(.16,.14,.01,0xffffff,0,.2,.066);b(.24,.06,.125,0x222222,0,.33)}
+ else if(kind==="can"){p(tube,0xcfd8dc,.11,.24,.11,0,.12);p(tube,col,.113,.16,.113,0,.12)}
+ else if(kind==="tray"){b(.36,.06,.26,0x222222,0,.03);p(ball,col,.11,.07,.09,-.05,.1);p(ball,col,.09,.06,.08,.08,.09,.02)}
+ else if(kind==="challah"){for(let i=0;i<5;i++)p(ball,i%2?0xc8862f:0xa9661c,.09,.085,.11,-.18+i*.09,.1,(i%2-.5)*.04)}
+ else if(kind==="cake"){p(tube,0x8d5a2b,.19,.14,.19,0,.07);p(tube,col,.19,.03,.19,0,.155);for(let i=0;i<6;i++)p(ball,0x3e2723,.03,.02,.03,Math.cos(i)*.12,.18,Math.sin(i)*.12)}
+ else if(kind==="bourekas"){for(let i=0;i<4;i++){const c=p(tube,col,.1,.06,.1,(i%2-.5)*.2,.04,(Math.floor(i/2)-.5)*.2);c.scale.z=.07}}
+ else if(kind==="ball"){p(ball,col,.18,.18,.18,0,.18);p(tube,0xffffff,.182,.05,.182,0,.18)}
+ else if(kind==="bear"){p(ball,col,.13,.15,.11,0,.15);p(ball,col,.1,.1,.1,0,.37);for(const s of[-.07,.07]){p(ball,col,.04,.04,.03,s,.46);p(ball,0x111111,.012,.012,.012,s*.5,.39,.095)}}
+ else if(kind==="plane"){b(.4,.08,.09,0xeceff1,0,.14);b(.1,.02,.42,col,0,.15);b(.08,.12,.02,col,-.18,.22)}
+ else if(kind==="cubes"){[0xe53935,0x1e88e5,0xfdd835].forEach((c,i)=>b(.13,.13,.13,c,i<2?-.07+i*.14:0,i<2?.07:.2))}
+ else if(kind==="books"){[0x7b1f24,0x1a3a6b,0x3e2723,0x1b5e20].forEach((c,i)=>{b(.07,.34-i%2*.04,.22,c,-.12+i*.08,.17);b(.055,.03,.225,0xd4af37,-.12+i*.08,.24)})}
+ else if(kind==="candle"){b(.34,.04,.16,0xd4af37,0,.02);for(const s of[-.1,.1]){p(tube,0xcfd8dc,.025,.2,.025,s,.12);p(tube,0xffffff,.018,.12,.018,s,.27);p(ball,basic(0xffb300),.02,.035,.02,s,.36)}}
+ else if(kind==="cup"){p(tube,col,.09,.03,.09,0,.015);p(tube,col,.02,.14,.02,0,.1);p(tube,col,.09,.14,.09,0,.24)}
+ else if(kind==="lamp"){p(tube,0x333333,.1,.03,.1,0,.015);p(tube,0x333333,.015,.4,.015,0,.2);p(tube,0xffe9a8,.11,.14,.11,0,.45)}
+ else if(kind==="plant"){p(tube,0xb5651d,.11,.18,.11,0,.09);for(const[u,v,w]of[[0,.3,0],[.08,.4,.03],[-.08,.37,-.02]])p(ball,0x2e7d32,.11,.13,.11,u,v,w)}
+ else if(kind==="clock"){p(tube,0x5d4037,.18,.05,.18,0,.2).rotation.x=1.57;p(tube,0xffffff,.15,.06,.15,0,.2).rotation.x=1.57;b(.015,.11,.01,0x111111,0,.25,.035);b(.09,.015,.01,0x111111,.04,.2,.035)}
+ else{b(.34,.24,.2,col,0,.12)}
+ return g}
+const SHOPS={
+ grocery:["מכולת",0x2e7d32,[["חלב",30,"bottle",0xf5f5f5,{f:["milk",2]}],["לחם",30,"loaf",0xc98b45,{f:["bread",2]}],["ביצים",30,"eggs",0x90a4ae,{f:["eggs",6]}],["ירקות",30,"veg",0,{f:["veg",4]}],["גבינה",30,"wedge",0xffd54f,{f:["cheese",2]}],["אורז",30,"bag",0xfff8e1,{f:["rice",3]}],["פסטה",30,"box",0x1565c0,{f:["pasta",3]}],["רוטב",30,"can",0xc62828,{f:["sauce",3]}],["קמח",30,"bag",0xd7ccc8,{f:["flour",3]}],["עוף",60,"tray",0xf3c3a0,{f:["chicken",2]}]]],
+ bakery:["מאפייה",0xb5651d,[["חלה",30,"challah",0,{m:["חלה טרייה",35]}],["עוגת שמרים",60,"cake",0x5d3a1a,{m:["עוגת שמרים",45]}],["עוגת קרם",60,"cake",0xfff3e0,{m:["עוגה",40]}],["בורקס",30,"bourekas",0xd99a4e,{m:["בורקס חם",35]}],["לחמניות",30,"loaf",0xd9a05b,{m:["לחמניות",30]}],["לחם שיפון",30,"loaf",0x7a4a21,{f:["bread",3]}]]],
+ toys:["חנות צעצועים",0x6a1b9a,[["כדור",30,"ball",0xe53935,{o:"ball"}],["דובון",30,"bear",0x8d6e63,{o:"bear"}],["מטוס",30,"plane",0x1e88e5,{o:"plane"}],["קוביות",30,"cubes",0,{o:"cubes"}],["פאזל 15",60,"other",0x00897b,{o:"puzzle"}],["רכבת צעצוע",90,"box",0xe53935,{o:"train"}]]],
+ sefarim:["ספרים ותשמישי קדושה",0x1a3a6b,[["מדף ספרי קודש",120,"books",0,{o:"sefarim"}],["ארון ספרים",120,"books",0,{o:"books"}],["חנוכייה",90,"cup",0xd4af37,{o:"menorah"}],["גביע קידוש",90,"cup",0xe0e0e0,{o:"kiddush"}],["פמוטים",90,"candle",0,{o:"candle"}]]],
+ home:["רהיטים וחשמל",0x455a64,[["שטיח",60,"other",0x8e2430,{o:"rug"}],["עציץ",30,"plant",0,{o:"plant"}],["מנורה",60,"lamp",0,{o:"lamp"}],["שעון קיר",30,"clock",0,{o:"clock"}],["שולחן קפה",60,"other",0x6d4c41,{o:"coffee"}],["מראה",60,"other",0xcfe8f5,{o:"mirror"}],["תנור חימום",90,"other",0xeceff1,{o:"heater"}],["טלוויזיה",150,"other",0x17191d,{o:"tv"}],["ספסל",60,"other",0x8a5a2b,{o:"bench"}],["שעון מטוטלת",150,"clock",0,{o:"grand"}]]]};
+// ---------- החנות מבפנים ----------
+const shop=mk("חנות");let cart=[],cartG=null,fly=[],seller=null,paying=false;
+const total=()=>cart.reduce((s,c)=>s+c[1],0);
+function openShop(type,back){const[title,col,list]=SHOPS[type];wipe(shop);cart=[];fly=[];const r=shop;
+ r.shell(type==="bakery"?0xbcaaa4:0xd9d2c3,type==="toys"?0xfff3e0:type==="sefarim"?0xefe3cc:0xf4f4f0);r.mat();
+ r.box(16,.7,.1,col,0,3.1,-7.82);r.label(title,4.6,.6,0,3.1,-7.74,0,"#"+col.toString(16).padStart(6,"0"));
+ for(let i=-6;i<=6;i+=4)r.box(1.6,.04,.3,basic(0xfff6dc),i,3.55,-7.6);
+ // מדפים ומוצרים
+ const slots=[[-6,-6.6],[-3,-6.6],[0,-6.6],[3,-6.6],[6,-6.6],[-6.6,-2.6],[-6.6,1],[-6.6,4.2],[-2.4,-1.6],[1,-1.6]];
+ list.forEach((it,i)=>{const[name,price,kind,c,use_]=it,[px,pz]=slots[i],side=px===-6.6&&pz>-6;
+  const w=side?.9:2.4,d=side?2.4:.9;for(const y of[.55,1.25,1.95])r.box(w,.08,d,0xb08d57,px,y,pz);for(const a of[-1,1])r.box(.1,2.2,.1,0x6d4c41,px+(side?0:a*1.2),1.1,pz+(side?a*1.2:0));r.block(px,pz,w,d);
+  for(const y of[.6,1.3,2])for(let k=-1;k<=1;k++){const m=product(kind,c);m.position.set(px+(side?.1:k*.7),y,pz+(side?k*.7:.15));if(side)m.rotation.y=Math.PI/2;r.g.add(m)}
+  r.label(name+" · "+price+" ₪",1.7,.34,side?px+.5:px,2.45,side?pz:pz+.47,side?Math.PI/2:0,"#fffdf0","#222");
+  r.spot(side?px+1.2:px,side?pz:pz+1.2,"לשים בסל: "+name+" ("+price+" ₪)",()=>{
+   if(use_.o&&(st.owned.includes(use_.o)||cart.some(c=>c[4].o===use_.o)))return say("כבר יש לך את זה");
+   if(cart.length>=14)return say("הסל מלא");cart.push(it);const m=product(kind,c);r.g.add(m);fly.push({m,from:[px,1.4,pz],t:0,i:cart.length-1,to:"cart"});beep(600,.08)})});
+ // קופה ומוכר
+ r.box(1.1,1,3.4,0x5d4037,5,.5,3);r.box(1.25,.08,3.5,0x37474f,5,1.04,3);r.box(.5,.35,.5,0x222222,5,1.25,2);r.box(.4,.25,.04,basic(0x66ffcc),4.82,1.5,2);r.block(5,3,1.2,3.5);
+ seller=r.man(17+title.length,6.3,3,-Math.PI/2);seller.userData.act=0;r.label("קופה",1.4,.4,5,2.5,3,-Math.PI/2);
+ const pay=r.spot(3.6,3,"לקופה",async()=>{if(paying)return;if(!cart.length)return say("הסל ריק. קודם בוחרים מוצרים");const sum=total();if(cash<sum)return say("אין מספיק כסף: צריך "+sum+" ₪");
+  paying=true;say("המוכר: בבקשה, אני מעביר את המוצרים",2500);seller.userData.act=2.4;cart.forEach((c,i)=>setTimeout(()=>beep(1100,.09,"square",.04),i*160));
+  const ok=await HS.pay(sum);paying=false;if(!ok)return;
+  for(const[name,,,,u]of cart){if(u.f)st.pantry[u.f[0]]=st.pantry[u.f[0]]||0,u.f[0]in{eggs:1,veg:1,cheese:1,milk:1,chicken:1}?st.fridge[u.f[0]]=(st.fridge[u.f[0]]||0)+u.f[1]:st.pantry[u.f[0]]+=u.f[1];
+   else if(u.m)st.table.push(u.m.slice());else{st.owned.push(u.o);HS.furnish(u.o)}}
+  HS.save();cart=[];for(const c of r.g.children.slice())if(c.userData.inCart)r.g.remove(c);
+  const bag=new THREE.Group();bag.position.set(5,1.08,3.7);r.g.add(bag);box(.5,.55,.3,0xd7b377,0,.28,0,bag);for(const s of[-.12,.12])box(.03,.18,.03,0x6d4c41,s,.64,0,bag);
+  say("המוכר: תודה רבה! הכול מחכה לך בבית",4000);beep(880,.2);setTimeout(()=>beep(1320,.35),200)});
+ r.spot(2,6,"לרוקן את הסל",()=>{cart=[];for(const c of r.g.children.slice())if(c.userData.inCart)r.g.remove(c);say("החזרת את המוצרים למדף")});
+ cartG=new THREE.Group();r.g.add(cartG);box(.8,.05,1,0x90a4ae,0,.45,0,cartG);for(const s of[-.4,.4]){for(const y of[.65,.85])box(.03,.03,1,0xb0bec5,s,y,0,cartG);for(let k=-.5;k<=.5;k+=.2)box(.02,.42,.02,0xb0bec5,s,.66,k,cartG)}
+ for(const s of[-.5,.5])for(const y of[.65,.85])box(.8,.03,.03,0xb0bec5,0,y,s,cartG);box(.85,.05,.05,0xc62828,0,1.05,-.62,cartG);for(const s of[-.34,.34])for(const k of[-.42,.42])part(tube,0x222222,.09,.06,.09,s,.1,k,cartG).rotation.z=1.57;
+ const shopper=r.man(41,-2,3,0);
+ r.ticks.push((dt,t)=>{
+  cartG.position.set(x-r.cx+Math.sin(head)*.85,0,z+Math.cos(head)*.85);cartG.rotation.y=head;
+  for(const f of fly.slice()){f.t+=dt*1.8;const k=Math.min(1,f.t),tx=cartG.position.x+(f.i%3-1)*.22,tz=cartG.position.z+(Math.floor(f.i/3)%3-1)*.24,ty=.5+Math.floor(f.i/9)*.25;f.m.position.set(f.from[0]+(tx-f.from[0])*k,f.from[1]+(ty-f.from[1])*k+Math.sin(k*3.14)*1.2,f.from[2]+(tz-f.from[2])*k);if(k===1){f.m.userData.inCart=f.i;fly.splice(fly.indexOf(f),1)}}
+  for(const m of r.g.children){const i=m.userData.inCart;if(i===undefined)continue;const lx=(i%3-1)*.22,lz=(Math.floor(i/3)%3-1)*.24;m.position.set(cartG.position.x+lx*Math.cos(head)+lz*Math.sin(head),.5+Math.floor(i/9)*.25,cartG.position.z-lx*Math.sin(head)+lz*Math.cos(head))}
+  pay[2]=cart.length?"לקופה: "+cart.length+" מוצרים, "+total()+" ₪":"לקופה";
+  const L=seller.userData.limbs;if(seller.userData.act>0){seller.userData.act-=dt;L[2].rotation.x=-1+Math.sin(t*.012)*.5;L[3].rotation.x=-1-Math.sin(t*.012)*.5;seller.position.z=3+Math.sin(t*.004)*.5}else{L[2].rotation.x=0;L[3].rotation.x=Math.hypot(x-r.cx-3.6,z-3)<2?-2.4+Math.sin(t*.008)*.3:0}
+  const k=(t*.00012)%2,u=k<1?k:2-k;shopper.position.set(-3+u*5,0,3.4);shopper.rotation.y=k<1?Math.PI/2:-Math.PI/2;walk(shopper,t*.007,.5)});
+ r.exit=()=>fade(back);enter(r,0,5.6)}
+// ---------- עזרים למבנים גדולים ----------
+function walkers(r,n,seed,zs){const list=[];for(let i=0;i<n;i++){const m=r.man(seed+i*7,0,0,0);list.push([m,i])}
+ r.ticks.push((dt,t)=>list.forEach(([m,i])=>{const w=r.hr-2,k=(t*.00006*(1+i*.13)+i*.37)%2,u=k<1?k:2-k;m.position.set(-w+u*w*2,0,zs[i%zs.length]+(i%3)*.35);m.rotation.y=k<1?Math.PI/2:-Math.PI/2;walk(m,t*.006+i,.55)}))}
+function storefront(r,px,pz,ry,type,back){const[title,col]=SHOPS[type],g=new THREE.Group();g.position.set(px,0,pz);g.rotation.y=ry;r.g.add(g);
+ box(3.6,3,.1,col,0,1.5,0,g);box(3.1,1.9,.06,basic(0xfff6dc),0,1.15,.06,g);box(1,2.1,.08,0x263238,1,1.1,.09,g);
+ SHOPS[type][2].slice(0,3).forEach(([, ,k,c],i)=>{const m=product(k,c);m.position.set(-1.1+i*.6,.9,.25);g.add(m)});box(2,.06,.4,0x8a5a2b,-.5,.86,.25,g);
+ place(label(title,3.2,.55,"#"+col.toString(16).padStart(6,"0")),0,2.55,.12,0,g);
+ r.spot(px+Math.sin(ry)*1.3,pz+Math.cos(ry)*1.3,"להיכנס ל"+title,()=>fade(()=>openShop(type,back)))}
+const lifts=(levels,at,from,yaw,go)=>()=>({at,levels,floorOf:c=>c,view:{from,yaw},arrive:go});
+function bigShell(r,floor,wall,title,color){r.shell(floor,wall,4);for(let i=-r.hr+2;i<r.hr;i+=4){r.box(2,.05,.35,basic(0xfff6dc),i,3.9,-r.hz+.6);for(let j=-r.hz+2;j<r.hz;j+=4)r.box(1.9,.008,1.9,(floor>>1)&0x7f7f7f|0x404040,i,.004,j)}
+ r.box(r.hr*2,.6,.1,color,0,3.55,-r.hz+.18);r.label(title,7,.55,0,3.55,-r.hz+.26,0,"#"+color.toString(16).padStart(6,"0"))}
+// ---------- תחנה מרכזית ----------
+const SITE={cs:toW(32.0557,34.7797),dz:toW(32.0752,34.7747)},door={cs:SITE.cs.slice(),dz:SITE.dz.slice()};
+const cs=[mk("מרכזית קרקע",{hx:12,hz:10}),mk("מרכזית קניון",{hx:12,hz:10}),mk("מרכזית רציפים",{hx:14,hz:10})];
+const CSL=[["קרקע: כניסה וכרטיסים",0],["קומה 1: קניון",1],["קומה 2: רציפים",2]];
+function goCS(n,px,pz){const r=cs[n];wipe(r);dropViews(r.g);const here=door.cs,back=()=>goCS(n),up=()=>goCS(n+1,-6.5,5),down=()=>goCS(n-1,6.5,5);
+ bigShell(r,n===2?0x9e9e9e:0xd9d2c3,0xe8e4da,["תחנה מרכזית תל אביב","קניון המרכזית · קומה 1","רציפים · קומה 2"][n],0x0f4c81);
+ const lp=()=>lifts(CSL,n,here,0,c=>goCS(c,9.5,-7.5))();
+ if(n<2)liftDoor(r,9.5,-9.75,lp);else liftDoor(r,12,-9.75,lp);
+ if(n===0){r.mat();
+  // בידוק ביטחוני
+  for(const s of[-1.3,1.3]){r.box(.3,2.6,.5,0x455a64,s,1.3,5.5);r.block(s,5.5,.3,.5)}r.box(2.9,.25,.5,0x455a64,0,2.7,5.5);const lamp=r.box(.5,.12,.1,basic(0x00e676),0,2.7,5.8);
+  for(const s of[-6.7,6.7]){r.box(10.4,1,.15,0x90a4ae,s,.5,5.5);r.block(s,5.5,10.4,.2)}r.box(2,.9,.9,0x37474f,-3,.45,6.4);r.box(.9,.5,.8,0x222222,-3,1.15,6.4);const belt=r.box(.35,.25,.3,0x8d6e63,-3.7,1.05,6.4);
+  const guard=r.man(23,2.4,4.6,0);r.label("בידוק ביטחוני",2.6,.5,-4.4,1.7,5.62,0,"#b71c1c");let side=1;
+  r.ticks.push((dt,t)=>{const s=z>5.5?1:-1;if(s!==side&&Math.abs(x-r.cx)<1.3){lamp.material.color.set(0xffc400);beep(950,.25,"square",.05);say("מאבטח: שלום, אפשר לעבור",2200);setTimeout(()=>lamp.material.color.set(0x00e676),900);guard.userData.t=1.5}side=s;
+   const L=guard.userData.limbs;guard.userData.t=(guard.userData.t||0)-dt;L[3].rotation.x=guard.userData.t>0?-1.5:0;belt.position.x=-3.7+((t*.0004)%1)*1.4});
+  for(let i=0;i<4;i++){r.box(.9,1.8,.6,0x0f4c81,-10.5+i*1.3,.9,-9.3);r.box(.6,.45,.04,basic(0x9fe8ff),-10.5+i*1.3,1.35,-8.98)}r.block(-8.5,-9.3,5,.7);r.label("כרטיסים והטענת רב־קו",4.4,.45,-8.5,2.3,-9,0,"#00695c");
+  r.spot(-9,-7.8,"להטעין רב־קו",()=>{beep(880,.15);setTimeout(()=>beep(1320,.3),150);say("הרב־קו הוטען. נסיעה טובה")});
+  escalator(r,-6.5,1.5,-1,true,"לקניון, קומה 1",up);storefront(r,0,-9.8,0,"bakery",back);storefront(r,4.5,-9.8,0,"grocery",back);
+  r.label("◄ רציפים בקומה 2 · יציאה ▼",5,.45,0,2.7,-6,0,"#263238","#ffd23f");walkers(r,5,3,[-2,2.5,-6]);
+  r.exit=()=>fade(()=>outdoors(door.cs[0],door.cs[1]))}
+ else if(n===1){escalator(r,-6.5,1.5,-1,true,"לרציפים, קומה 2",up);escalator(r,6.5,1.5,-1,false,"לקרקע",down);
+  storefront(r,-7.5,-9.8,0,"toys",back);storefront(r,-3.4,-9.8,0,"sefarim",back);storefront(r,.7,-9.8,0,"home",back);storefront(r,4.8,-9.8,0,"bakery",back);
+  storefront(r,-11.8,3,Math.PI/2,"grocery",back);
+  for(const[px,pz]of[[-1.5,2],[1.8,4.5],[-1.5,6.5]]){part(tube,0xf5f5f5,.7,.06,.7,px,.85,pz,r.g);part(tube,0x555555,.06,.85,.06,px,.42,pz,r.g);for(const s of[-1,1]){r.box(.5,.08,.5,0xc62828,px+s,.5,pz);r.box(.08,.6,.5,0xc62828,px+s*1.25,.8,pz)}r.block(px,pz,1.4,1.4)}
+  view(r.g,6,2.2,11.82,1.8,3,-Math.PI/2,here,Math.PI/2,1);walkers(r,7,9,[-6,-3.5,8]);r.exit=null;r.ez=99}
+ else{escalator(r,7.5,2,-1,false,"לקניון",down);platforms(r);r.exit=null;r.ez=99}
+ r.focus=here;enter(r,px===undefined?0:px,px===undefined?(n?5:8.2):pz,Math.PI)}
+// רציפים: אוטובוסים נכנסים לרציף ואפשר לעלות לקו
+function nearLines(){const out=[];for(const L of(window.TRANSIT&&TRANSIT.lines())||[]){if(L.kind!=="bus")continue;let best=1e9,i=0;L.stops.forEach((s,k)=>{const d=Math.hypot(s.p[0]+OX-SITE.cs[0],s.p[1]-SITE.cs[1]);if(d<best&&k<L.stops.length-1){best=d;i=k}});out.push({L,i,d:best})}return out.sort((a,b)=>a.d-b.d).slice(0,6)}
+function platforms(r){let lines=nearLines();const n=6;
+ if(!lines.length&&window.TRANSIT){say("טוען את לוח הקווים...",2500);TRANSIT.load()}
+ r.g.children.filter(c=>c.position.z===-10).forEach(c=>c.visible=false);
+ const board=r.label("",7,2,-6,2.6,4,0,"#06121f","#ffd23f");board.position.set(-13.8,2.3,0);board.rotation.y=Math.PI/2;
+ const bays=[];for(let i=0;i<n;i++){const px=-11.5+i*4.4,num=i+1;r.box(.25,4,.3,0x546e7a,px-2.2,2,-9.6);r.box(2,.02,3,0xfdd835,px,.02,-8.3);
+  r.box(4,.5,.2,0x0f4c81,px,2.9,-9.6);const sg=r.label("רציף "+num,3.6,.9,px,3.5,-9.4,0,"#0f4c81");
+  const bus=new THREE.Group();bus.position.set(px,0,-13);r.g.add(bus);box(3.6,2.3,2.4,[0x1f9d55,0x1565c0,0xc62828][i%3],0,1.5,0,bus);box(3.3,.9,.05,0x6d93ab,0,1.9,1.22,bus);for(let k=-1.2;k<=1.2;k+=.8)box(.06,.9,.06,0x222222,k,1.9,1.25,bus);
+  const dr=box(.8,1.9,.06,0x263238,1.25,1.25,1.25,bus);for(const s of[-1.3,1.3])part(tube,0x111111,.38,2.5,.38,s,.4,0,bus).rotation.x=1.57;
+  const tag=label("",2,.4,"#111","#ffd23f");place(tag,-.3,2.5,1.27,0,bus);
+  r.box(2.2,.45,.6,0x8a5a2b,px,.3,-4.6+(i%2));r.block(px,-4.6+(i%2),2.2,.6);
+  const spot=r.spot(px,-8.6,"רציף "+num,()=>{const b=bays[i];if(!b.line)return say("אין עדיין קו ברציף הזה");if(!b.here)return say("האוטובוס עוד לא ברציף. להמתין מעט");
+    const{L,i:k}=b.line;fade(()=>{const p=L.stops[k].p;outdoors(p[0]+OX+2,p[1]+2);window.boardLine(L,k);say("יצאת לתחנה של קו "+L.ref+". עולים כשהוא עוצר",5000)})});
+  bays.push({bus,dr,tag,spot,off:i*4.3,num})}
+ for(let i=0;i<4;i++){const m=r.man(50+i*3,-9+i*5,-6.2,Math.PI)}
+ let shown="",tx=0;
+ r.ticks.push((dt,t)=>{tx+=dt;if(tx>1){tx=0;lines=nearLines()}const s=t/1000;const rows=[];
+  bays.forEach((b,i)=>{b.line=lines[i];const c=(s+b.off)%26;b.here=c>5&&c<19;const back=c<5?(5-c)*(5-c)*.5:c>21?(c-21)*(c-21)*.5:0;b.bus.position.z=-11.6-back*.4;b.bus.position.x=-11.5+i*4.4+(c>21?back:c<5?-back:0);b.dr.position.x=b.here?1.9:1.25;
+   const name=b.line?"קו "+b.line.L.ref:"—";const{c:q,cv,tex}=b.tag.userData;if(b.tag.userData.last!==name){b.tag.userData.last=name;q.fillStyle="#111";q.fillRect(0,0,cv.width,cv.height);q.fillStyle="#ffd23f";q.fillText(name,256,cv.height/2);tex.needsUpdate=true}
+   b.spot[2]=b.line?(b.here?"לעלות ל"+name+(b.line.L.to?" אל "+b.line.L.to:""):"רציף "+b.num+": "+name+" מגיע בעוד "+Math.ceil((31-c)%26)+" שנ׳"):"רציף "+b.num;
+   rows.push("רציף "+b.num+"  "+name+"  "+(b.line?(b.here?"ברציף":Math.ceil((31-c)%26)+" שנ׳"):""))});
+  const text=rows.join("\n");if(text!==shown){shown=text;const{c:q,cv,tex}=board.userData;q.fillStyle="#06121f";q.fillRect(0,0,cv.width,cv.height);q.fillStyle="#ffd23f";q.font="bold 22px Arial";rows.forEach((v,i)=>q.fillText(v,256,cv.height*(i+.5)/rows.length));tex.needsUpdate=true}})}
+// ---------- דיזנגוף סנטר ----------
+const dz=[mk("סנטר קרקע",{hx:12,hz:10}),mk("סנטר 1",{hx:12,hz:10}),mk("סנטר 2",{hx:12,hz:10})];
+const DZL=[["קרקע",0],["קומה 1",1],["קומה 2",2]];
+function goDZ(n,px,pz){const r=dz[n];wipe(r);dropViews(r.g);const here=door.dz,back=()=>goDZ(n),acc=[0x00897b,0x6a1b9a,0xef6c00][n];
+ bigShell(r,[0xd7ccc8,0xcfd8dc,0xd9d2c3][n],0xf5f1ea,"דיזנגוף סנטר · "+DZL[n][0]+" · אגף "+["א׳","ב׳","ג׳"][n],acc);
+ liftDoor(r,9.5,-9.75,()=>lifts(DZL,n,here,Math.PI,c=>goDZ(c,9.5,-7.5))());
+ if(n<2)escalator(r,-6.5,1.5,-1,true,"ל"+DZL[n+1][0],()=>goDZ(n+1,-6.5,5));if(n>0)escalator(r,6.5,1.5,-1,false,"ל"+DZL[n-1][0],()=>goDZ(n-1,6.5,5));
+ const kinds=[["grocery","toys","bakery"],["sefarim","home","toys"],["bakery","home","sefarim"]][n];kinds.forEach((k,i)=>storefront(r,-7+i*5,-9.8,0,k,back));
+ // האטריום: מעקה זכוכית, עמודים ועציצים
+ for(const[px,pz]of[[-9.5,-4],[9.5,-4],[-9.5,5],[9.5,5]]){part(tube,0xeeeeee,.35,4,.35,px,2,pz,r.g);r.box(.8,.25,.8,acc,px,2.9,pz);r.block(px,pz,.7,.7)}
+ for(const s of[-2.6,2.6]){r.box(.08,1,5,glassM,s,.6,1);r.box(.12,.08,5,0x888888,s,1.12,1);r.block(s,1,.15,5)}r.box(5,.03,5,0x37474f,0,.02,1);r.block(0,1,5,5);
+ const balloon=[];for(let i=0;i<7;i++){const b=part(ball,[0xe53935,0xfdd835,0x1e88e5,0x8e24aa][i%4],.22,.28,.22,-1.5+i*.5,2.2,1,r.g);balloon.push(b)}r.ticks.push((dt,t)=>balloon.forEach((b,i)=>b.position.y=2.2+Math.sin(t*.0015+i)*.35));
+ if(n>0)view(r.g,6,2.2,-11.82,1.8,1,Math.PI/2,here,-Math.PI/2,n);
+ walkers(r,7,31+n,[-6.5,-3,6.5]);
+ if(n===0){r.mat();r.exit=()=>fade(()=>outdoors(door.dz[0],door.dz[1]))}else{r.exit=null;r.ez=99}
+ r.focus=here;enter(r,px===undefined?0:px,px===undefined?(n?6:8.2):pz,Math.PI)}
+// ---------- כניסות ברחוב ----------
+const inP=(a,b,q)=>{let c=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const[u,v]=q[i],[d,e]=q[j];if(v>b!==e>b&&a<(d-u)*(b-v)/(e-v)+u)c=!c}return c};
+function frontOf(p){let q=polys.find(q=>!q.noDoor&&inP(p[0],p[1],q));if(!q){let m=45;for(const o of polys)if(!o.noDoor)for(const v of o){const d=Math.hypot(v[0]-p[0],v[1]-p[1]);if(d<m){m=d;q=o}}}if(!q){return{p,yaw:0}}let best,bd=1e9;
+ for(let i=1;i<q.length;i++){const[a,b]=q[i-1],[c,d]=q[i],u=c-a,v=d-b,k=Math.max(.15,Math.min(.85,((p[0]-a)*u+(p[1]-b)*v)/(u*u+v*v||1))),e=[a+u*k,b+v*k],m=Math.hypot(e[0]-p[0],e[1]-p[1]);const l=Math.hypot(u,v)||1;let nx=-v/l,nz=u/l;if(inP(e[0]+nx*.5,e[1]+nz*.5,q)){nx=-nx;nz=-nz}
+  if(m<bd&&l>2&&!polys.some(o=>o!==q&&inP(e[0]+nx*2,e[1]+nz*2,o))){bd=m;best={p:[e[0]+nx*1.8,e[1]+nz*1.8],yaw:Math.atan2(nx,nz),wall:e}}}
+ return best||{p,yaw:0}}
+const portals=[];
+function portal(key,base,title,col,act){const g=new THREE.Group();S.add(g);
+ box(9,4.6,.3,col,0,2.3,-.1,g);box(6,3,.34,0x1b2a36,0,1.5,0,g);for(const s of[-1.5,0,1.5]){box(1.35,2.8,.05,glassM,s,1.45,.22,g);box(.06,2.8,.08,0xcccccc,s+.72,1.45,.22,g)}
+ box(10,.2,2.2,0xeeeeee,0,3.4,1,g);place(label(title,8,1.3,"#"+col.toString(16).padStart(6,"0")),0,5.3,0,0,g);box(8.4,1.6,.1,col,0,5.3,-.12,g);
+ const o={key,base,title,g,act,fixed:false,x:base[0],z:base[1]};portals.push(o);settle(o)}
+function settle(o){const f=frontOf(o.base);o.x=f.p[0];o.z=f.p[1];const w=f.wall||[o.x,o.z-1.6];o.g.position.set(w[0]+Math.sin(f.yaw)*.25,0,w[1]+Math.cos(f.yaw)*.25);o.g.rotation.y=f.yaw;o.fixed=!!f.wall;if(door[o.key])door[o.key]=[o.x,o.z]}
+portal("cs",SITE.cs,"תחנה מרכזית תל אביב",0x0f4c81,()=>goCS(0));
+portal("dz",SITE.dz,"דיזנגוף סנטר",0x00897b,()=>goDZ(0));
+// חנויות ברחוב
+let shopAt=null;const street=[];const TYPE={supermarket:"grocery",convenience:"grocery",greengrocer:"grocery",bakery:"bakery",toys:"toys",books:"sefarim",religion:"sefarim",furniture:"home",electronics:"home",houseware:"home"};
+function shops(){shopAt=[x,z];for(const s of street)X.free(s.g);street.length=0;const list=[],have=new Set();
+ for(const[n,p,t]of(window.NAV?NAV.poi:[])){const w=[p[0]+OX,p[1]];if(TYPE[t]&&Math.hypot(w[0]-x,w[1]-z)<120&&list.length<8&&!list.some(l=>Math.hypot(l.w[0]-w[0],l.w[1]-w[1])<14)){list.push({type:TYPE[t],w,name:n});have.add(TYPE[t])}}
+ const home=window.BUILDING.home();for(const[type,px,pz]of[["grocery",OX+38,6],["bakery",OX-42,-8],["toys",OX+8,66],["home",OX-6,-70]])if(!list.some(l=>l.type===type))list.push({type,w:[px,pz],name:SHOPS[type][0]});
+ for(const s of list){const f=frontOf(s.w);if(!f.wall)continue;if(home&&Math.hypot(f.p[0]-home.x,f.p[1]-home.z)<5)continue;const[title,col]=SHOPS[s.type],g=new THREE.Group();g.position.set(f.wall[0]+Math.sin(f.yaw)*.3,0,f.wall[1]+Math.cos(f.yaw)*.3);g.rotation.y=f.yaw;S.add(g);
+  box(3.8,3,.1,col,0,1.5,0,g);box(3.3,2,.06,basic(0xfff6dc),0,1.15,.05,g);box(1,2.1,.08,0x263238,1,1.1,.08,g);box(4,.14,1.1,col,0,2.95,.5,g).rotation.x=.2;
+  SHOPS[s.type][2].slice(0,3).forEach(([, ,k,c],i)=>{const m=product(k,c);m.position.set(-1.2+i*.65,.9,.3);g.add(m)});box(2.2,.08,.5,0x8a5a2b,-.55,.85,.3,g);
+  place(label(s.name,3.4,.6,"#"+col.toString(16).padStart(6,"0")),0,3.4,.1,0,g);street.push({g,x:f.p[0],z:f.p[1],type:s.type,name:s.name})}}
+const go=el("button","",null,"position:fixed;display:none;z-index:16;left:50%;transform:translateX(-50%);bottom:345px;background:#ad1457;white-space:nowrap");
+const prev=extra;extra=(dt,t)=>{prev(dt,t);let text="",f=null;
+ if(real&&!inside&&mode==="walk"){
+  if(window.BUILDING.home()&&(!shopAt||Math.hypot(x-shopAt[0],z-shopAt[1])>35))shops();
+  if(frame%90===0)for(const o of portals)if(!o.fixed&&Math.hypot(o.base[0]-x,o.base[1]-z)<150)settle(o);
+  const p=portals.find(o=>Math.hypot(x-o.x,z-o.z)<4.5);if(p){text="להיכנס: "+p.title;f=()=>fade(p.act)}
+  else{const s=street.find(o=>Math.hypot(x-o.x,z-o.z)<2.6);if(s){text="להיכנס: "+s.name;const at=[x,z];f=()=>fade(()=>openShop(s.type,()=>outdoors(at[0],at[1])))}}}
+ for(const o of portals)o.g.visible=real;for(const s of street)s.g.visible=real;
+ go.style.display=text?"block":"none";if(text){go.textContent=text;go.onclick=f}};
+// ---------- אפליקציית מקומות ----------
+const home=$("home"),app=$("app");
+const places=()=>[["🚌 תחנה מרכזית",door.cs],["🏬 דיזנגוף סנטר",door.dz],...(window.TRAINS||[]).map(s=>["🚆 תחנת "+s.n,[s.x-20,s.z]]),["🏠 הבית שלי",window.BUILDING.home()?[BUILDING.home().x,BUILDING.home().z]:[OX,0]]];
+const icon=el("button","מקומות",home);icon.id="placesapp";icon.dataset.i="📍";
+icon.onclick=()=>{home.hidden=true;app.hidden=false;app.textContent="";el("button","‹ חזרה",app).onclick=()=>{app.hidden=true;home.hidden=false};el("h3","📍 מקומות",app);
+ for(const[name,p]of places()){el("div",name,app,"margin-top:10px;font-weight:bold");
+  el("button","לנווט לשם",app).onclick=()=>{if(!real)return say("צריך לעבור למפה האמיתית");$("close").onclick();NAV.start(null,[p[0]-OX,p[1]])};
+  el("button","להגיע עכשיו במונית",app).onclick=async()=>{if(!real||inside||mode!=="walk")return say("אפשר להזמין כשהולכים ברחוב");if(!await act("taxi"))return;$("close").onclick();fade(()=>{x=p[0];z=p[1];say("הגעת: "+name)})}}};
+window.PLACES3D={openShop,goCS,goDZ,portals,street};
+})();
+</script>
+<script>
+// ===== תחנות רכבת: בידוק, דלתות, מדרגות נעות ושערי רב־קו =====
+(function(){
+const{OX,el,say,beep,label,place,glassM,basic,man}=X,{mk,wipe,enter,outdoors,view,dropViews,glide,fade,openLift}=ROOMS;
+const stations=[];
+const gallery=mk("גלריה",{hx:8,hz:8});
+function goGallery(s,back){const r=gallery;wipe(r);dropViews(r.g);r.shell(0x9e9e9e,0xe8e4da);r.label("תחנת "+s.n+" · גלריית המתנה",6,.55,0,3.2,-7.8,0);
+ r.box(10.3,2,.05,0x444444,0,1.6,-7.84);view(r.g,10,1.8,0,1.6,-7.78,0,[s.x+3,s.z+24],Math.PI,1);
+ for(const k of[-4,0,4]){r.box(2.4,.45,.6,0x0f4c81,k,.3,-3);r.box(2.4,.6,.12,0x0f4c81,k,.75,-2.7);r.block(k,-3,2.4,.7)}r.man(61,-4,-2.9,Math.PI);r.man(68,4.5,-2.9,Math.PI);
+ r.box(2.4,1,1,0xb5651d,6,.5,3);r.block(6,3,2.4,1);r.man(33,6,4.2,Math.PI);r.label("קיוסק",1.8,.45,6,2.4,3,Math.PI);
+ r.spot(6,1.6,"לקנות שתייה קרה (30 ₪)",async()=>{if(await window.HOUSE.pay(30)){window.HOUSE.st.food=Math.min(100,window.HOUSE.st.food+10);say("לחיים!")}});
+ r.box(2,.05,1.4,0xfdd835,0,.04,6.6);r.label("ירידה במדרגות הנעות",2.8,.4,0,2.2,7.6,Math.PI);r.ez=6.6;r.focus=[s.x-4,s.z];r.exit=()=>fade(back);enter(r,0,4.5)}
+for(const s of TRAINS){const g=new THREE.Group();g.position.set(s.x,0,s.z);S.add(g);
+ const b=(w,h,d,c,px,py,pz)=>box(w,h,d,c,px,py,pz,g);
+ const wall=(x1,z1,x2,z2)=>{const q=[[s.x+x1,s.z+z1],[s.x+x2,s.z+z1],[s.x+x2,s.z+z2],[s.x+x1,s.z+z2],[s.x+x1,s.z+z1]];q.noDoor=true;s.walls.push(q)};
+ // גדר: אל הרציף אפשר רק דרך השערים
+ for(const[a,c]of[[-22.6,-8],[8,22.6]]){wall(-9.3,a,-9,c);for(let k=a;k<=c;k+=.45)b(.05,1.6,.05,0x37474f,-9.15,.8,k);b(.08,.08,c-a,0x37474f,-9.15,1.62,(a+c)/2)}
+ wall(-9.35,-.2,-9.05,.2);
+ // דלתות זכוכית אוטומטיות
+ const leaves=[-1,1].map(k=>{const d=new THREE.Group();d.position.set(-17.2,0,k*1.1);g.add(d);box(.06,2.9,2.1,glassM,0,1.45,0,d);box(.1,.1,2.1,0xcccccc,0,2.9,0,d);box(.1,2.9,.08,0xcccccc,0,1.45,-k*1.02,d);box(.14,.6,.06,0xcccccc,0,1.2,-k*.85,d);return d});
+ b(.2,.5,4.6,0x263238,-17.2,3.2,0);
+ // בידוק: שער מתכות, שולחן ומאבטח
+ for(const k of[-1.2,1.2]){b(.4,2.4,.22,0x546e7a,-15.4,1.2,k);wall(-15.6,k-.11,-15.2,k+.11)}b(.4,.22,2.6,0x546e7a,-15.4,2.5,0);const lamp=b(.1,.12,.5,basic(0x00e676),-15.64,2.5,0);
+ wall(-15.55,-7.7,-15.25,-1.3);b(.2,1,6.4,0x90a4ae,-15.4,.5,-4.5);wall(-15.55,1.3,-15.25,7.7);b(.2,1,6.4,0x90a4ae,-15.4,.5,4.5);
+ b(.8,.85,1.8,0x37474f,-14.6,.43,2.6);const bag=b(.4,.25,.35,0x6d4c41,-14.6,1,2.6);wall(-15,1.7,-14.2,3.5);const guard=man(71+s.off,g,-14.2,-1.9,-Math.PI/2);
+ place(label("בידוק ביטחוני",2.8,.5,"#b71c1c"),-15.66,3,0,-Math.PI/2,g);
+ // שלטים ברורים ופסי הכוונה
+ for(const k of[-1,1]){place(label("שער רב־קו",1.5,.36,"#0f4c81"),-9.55,2.35,k,-Math.PI/2,g);b(5.6,.012,.14,0xfdd835,-12.4,.17,k*.9)}
+ place(label("רציף 1 · הרכבת מגיעה מכאן",5,.6,"#0f4c81","#ffd23f"),-7.75,3.6,0,-Math.PI/2,g);place(label("יציאה לרחוב ◄",3,.45,"#1b5e20"),-9.6,3.6,-4.5,Math.PI/2,g);
+ // קוראי כרטיסים ודלתות השער
+ const readers=[-1.55,.35].map(k=>{b(.5,.25,.3,0x263238,-9.45,1.05,k);return b(.22,.02,.18,basic(0x2196f3),-9.55,1.19,k)});
+ const flaps=[[-1.82,1],[-.18,-1],[.18,1],[1.82,-1]].map(([k,d])=>{const h=new THREE.Group();h.position.set(-9.1,.85,k);g.add(h);box(.06,.5,.75,new THREE.MeshStandardMaterial({color:0xff5252,transparent:true,opacity:.6}),0,0,d*.38,h);return[h,d]});
+ s.arms.forEach(a=>a.scale.set(1e-3,1e-3,1e-3));
+ // מדרגות נעות לגלריה
+ const steps=[];for(let i=0;i<14;i++)steps.push(b(1.4,.14,.4,i%2?0x55606b:0x6b7681,-11.3,0,0));
+ for(const k of[-12.1,-10.5]){const rl=b(.1,.12,6.1,0x222222,k,2.6,-5);rl.rotation.x=Math.atan2(3.4,5);const sd=b(.06,.75,6.1,glassM,k,2.15,-5);sd.rotation.x=rl.rotation.x}
+ wall(-12.2,-7.6,-10.4,-3.6);place(label("מדרגות נעות לגלריה",2.6,.42,"#263238"),-11.3,3.2,-2.4,0,g);
+ stations.push({s,g,leaves,lamp,bag,guard,readers,flaps,steps,open:0,side:0,door:0,check:0})}
+let tap=null;
+window.RAVKAV=(s,done)=>{if(tap)return;const o=stations.find(o=>o.s===s),lane=z<s.z?0:1;
+ const card=new THREE.Group();S.add(card);box(.32,.02,.2,0x2e7d32,0,0,0,card);box(.1,.025,.08,0xfdd835,.07,.002,0,card);box(.28,.025,.03,0xffffff,0,.002,-.06,card);
+ tap={o,lane,card,t:0,done,ok:false};head=Math.atan2(s.x-9.45-x,s.z+[-1.55,.35][lane]-z)};
+const escBtn=el("button","",null,"position:fixed;display:none;z-index:16;left:50%;transform:translateX(-50%);bottom:295px;background:#00695c;white-space:nowrap");
+const prev=extra;extra=(dt,t)=>{prev(dt,t);let text="",act_=null;
+ for(const o of stations){const s=o.s,d=Math.hypot(x-s.x+9,z-s.z);o.g.visible=real;if(!real||d>90)continue;
+  const lx=x-s.x,lz=z-s.z,near=!inside&&Math.hypot(lx+17.2,lz)<4.5;o.door+=((near?1:0)-o.door)*Math.min(1,dt*5);o.leaves.forEach((l,i)=>l.position.z=(i?1:-1)*(1.1+o.door*1.6));
+  const side=lx>-15.4?1:-1;if(o.side&&side!==o.side&&Math.abs(lz)<1.3&&!inside){o.lamp.material.color.set(0xffc400);beep(950,.25,"square",.05);say("מאבטח: שלום, בידוק קצר... אפשר לעבור",2500);o.check=1.6}o.side=side;
+  o.check-=dt;o.guard.userData.limbs[3].rotation.x=o.check>0?-1.5:0;if(o.check<=0)o.lamp.material.color.set(0x00e676);o.bag.position.z=2+((t*.0003)%1)*1.2;
+  o.steps.forEach((m,i)=>{const k=((i/14+t*.00012)%1+1)%1;m.position.set(-11.3,k*3.3+.08,-2.6-k*5)});
+  o.flaps.forEach(([h,dir])=>h.rotation.y+=((o.open>0?dir*1.5:0)-h.rotation.y)*Math.min(1,dt*7));
+  if(o.open>0){o.open-=dt;if(Math.abs(lx+9.2)<1)o.open=Math.max(o.open,.5)}
+  if(!inside&&mode==="walk"&&Math.hypot(lx+11.3,lz+2.9)<1.5&&!ROOMS.busy()){text="לעלות במדרגות הנעות לגלריה";act_=()=>{const back=[x,z];glide([[x,0,z],[s.x-11.3,0,s.z-2.8],[s.x-11.3,3.2,s.z-7.2]],2.8,()=>fade(()=>goGallery(s,()=>outdoors(back[0],back[1]))))}}}
+ if(tap){tap.t+=dt;const{o,lane,card}=tap,s=o.s,k=Math.min(1,tap.t/.9),tx=s.x-9.55,tz=s.z+[-1.55,.35][lane];speed=0;
+  const sx=x+Math.sin(head)*.45,sz=z+Math.cos(head)*.45,back=tap.t>1.4?Math.min(1,(tap.t-1.4)*2.5):0;card.position.set(sx+(tx-sx)*k*(1-back),1.25+Math.sin(k*3.14)*.15+(window.HEIGHT?0:0),sz+(tz-sz)*k*(1-back));
+  me.userData.limbs[3].rotation.x=-1.4*Math.min(1,k*1.5)*(1-back);
+  if(k===1&&!tap.ok){tap.ok=true;beep(1250,.12,"square",.06);setTimeout(()=>beep(1700,.22,"square",.06),140);o.readers[lane].material.color.set(0x00e676);o.open=4;tap.done();say("ביפ! הרב־קו אושר, השער נפתח")}
+  if(tap.t>1.9){o.readers[lane].material.color.set(0x2196f3);S.remove(card);tap=null;walk(me,0,0)}}
+ escBtn.style.display=text?"block":"none";if(text){escBtn.textContent=text;escBtn.onclick=act_}};
+})();
+
+// ===== נסיעה: עוצרים באדום ולא עוברים דרך רכבים =====
+(function(){
+const{OX,say}=X;let stuck=0,told=0,seen=0;
+const RIGHT=1.9;
+window.LANE=p=>[p[0]-Math.cos(p[2])*RIGHT,p[1]+Math.sin(p[2])*RIGHT,p[2]];
+const carAhead=(px,pz,yaw,far)=>{const dx=Math.sin(yaw),dz=Math.cos(yaw);return(window.TRAFFIC||[]).find(o=>{if(!o.g.visible)return false;const a=o.g.position.x-px,b=o.g.position.z-pz,f=a*dx+b*dz;return f>2&&f<far&&Math.abs(a*dz-b*dx)<2.3})};
+window.GOAHEAD=(T,p,step,dt)=>{const q=LANE(p),dx=Math.sin(p[2]),dz=Math.cos(p[2]);seen=frame;window.RIDEV=[q[0],q[1]];
+ const red=window.REDAHEAD&&REDAHEAD(p[0],p[1],dx,dz,11);if(red){if(performance.now()-told>2500){told=performance.now();say("עוצרים ברמזור אדום, "+Math.ceil(red.left)+" שניות",2000)}return 0}
+ const car=carAhead(q[0],q[1],p[2],T.kind==="bus"?12:9);if(car){stuck+=dt;if(stuck>3.5){car.q=null;car.g.visible=false;stuck=0}return 0}stuck=0;return step};
+// אוטובוסים בקו: ממתינים ברמזור ולרכב שלפניהם
+window.BLOCKED=(px,pz,yaw)=>{const q=LANE([px,pz,yaw]);return!!((window.REDAHEAD&&REDAHEAD(px,pz,Math.sin(yaw),Math.cos(yaw),11))||carAhead(q[0],q[1],yaw,11))};
+const prev=extra;extra=(dt,t)=>{window.DT=dt;prev(dt,t);if(frame-seen>2)window.RIDEV=null};
+})();
+
+// ===== אוטובוסים מפורטים יותר =====
+(function(){
+const{label,place,basic}=X;
+function deco(g){if(g.userData.deco)return;g.userData.deco=1;const b=(w,h,d,c,px,py,pz)=>{const m=box(w,h,d,c,px,py,pz,g);m.castShadow=false;return m};
+ b(2.3,1.5,.06,0x22303c,0,2.05,5.02);b(.05,1.45,.08,0xc0c6cc,0,2.05,5.06);for(const k of[-.55,.55]){const w=b(.04,.75,.03,0x111111,k,1.6,5.1);w.rotation.z=.6}
+ for(const k of[-.95,.95]){part(ball,basic(0xfff6c8),.16,.13,.06,k,.95,5.03,g);part(ball,basic(0xd50000),.14,.2,.05,k,1.05,-5.03,g);b(.08,.35,.14,0x222222,k*1.62,2.3,4.85);b(.34,.05,.05,0x222222,k*1.45,2.5,4.95)}
+ b(2.62,.3,.12,0x222222,0,.62,5.02);b(2.62,.3,.12,0x222222,0,.62,-5.02);b(.7,.18,.02,0xfdd835,0,.62,5.1);
+ for(const k of[3.6,-.8]){b(.06,2.15,1.25,0x1b2a36,-1.32,1.6,k);b(.08,2.1,.05,0xc0c6cc,-1.34,1.6,k);for(const s of[-.6,.6])b(.08,2.2,.07,0xc0c6cc,-1.33,1.6,k+s)}
+ for(const s of[-1.34,1.34])for(const k of[-3.2,3.2]){const hub=part(tube,0xcfd3d8,.2,.06,.2,s,.42,k,g);hub.rotation.z=1.57;const arch=part(new THREE.TorusGeometry(.5,.06,5,14,3.15),0x15171a,1,1,1,s,.45,k,g);arch.rotation.y=1.57}
+ for(let k=-3.4;k<=3.6;k+=1.4)for(const s of[-1.325,1.325]){part(ball,[0xd9a47e,0xf1c9a5,0xb97f56][Math.abs(Math.round(k*3))%3],.03,.15,.14,s,2.28,k,g);b(.03,.28,.34,[0x333333,0x1a3a6b,0x6d4c41][Math.abs(Math.round(k))%3],s,1.98,k)}
+ b(1.6,.3,3,0xd0d5da,0,3.45,-2)}
+const v0=vehicle;vehicle=(k,c)=>{const g=v0(k,c);if(k==="bus")deco(g);return g};
+for(const o of window.TRAFFIC||[])if(o.long===13)deco(o.g);
+})();
+
+// ===== משחקים בטלפון =====
+(function(){
+const{el,say,beep}=X,home=$("home");
+const ov=el("div","",null,"position:fixed;display:none;z-index:45;inset:0;background:#0d1b2af7;color:#fff;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:10px;overflow:auto;direction:rtl;touch-action:none");
+let timer=0;const stop=()=>{clearInterval(timer);timer=0};
+function open(title){stop();ov.textContent="";ov.style.display="flex";el("h3",title,ov,"margin:0");const info=el("div","",ov),area=el("div","",ov);return{info,area,close:()=>el("button","סגירה",ov,"background:#555").onclick=()=>{stop();ov.style.display="none"}}}
+const best=(k,v)=>{let b=0;try{b=+localStorage.getItem("tal_g_"+k)||0;if(v>b){localStorage.setItem("tal_g_"+k,v);b=v}}catch(e){}return b};
+const pad=(f)=>{const p=el("div","",ov,"display:grid;grid-template-columns:repeat(3,64px);gap:6px;direction:ltr");for(const[t,d]of[["",null],["⬆️",[0,-1]],["",null],["⬅️",[-1,0]],["⬇️",[0,1]],["➡️",[1,0]]]){const b=el("button",t,p,"margin:0;height:52px;font-size:22px;padding:0"+(d?"":";visibility:hidden"));if(d)b.onclick=()=>f(d)}};
+function snake(){const{info,area,close}=open("🐍 נחש");const cv=el("canvas","",area,"border:2px solid #4dd0e1;border-radius:8px");cv.width=cv.height=280;const c=cv.getContext("2d"),N=14;let s=[[7,7]],d=[1,0],nd=d,food=[3,3],score=0,on=false;info.textContent="לחץ על חץ כדי להתחיל";
+ pad(v=>{on=true;if(v[0]!==-d[0]||v[1]!==-d[1])nd=v});close();
+ timer=setInterval(()=>{if(!on)return;d=nd;const h=[s[0][0]+d[0],s[0][1]+d[1]];if(h[0]<0||h[1]<0||h[0]>=N||h[1]>=N||s.some(p=>p[0]===h[0]&&p[1]===h[1])){stop();info.textContent="נגמר! ניקוד "+score+" · שיא "+best("snake",score);el("button","שוב",area,"display:block;margin:6px auto").onclick=snake;return}
+  s.unshift(h);if(h[0]===food[0]&&h[1]===food[1]){score++;beep(900,.08);do food=[Math.random()*N|0,Math.random()*N|0];while(s.some(p=>p[0]===food[0]&&p[1]===food[1]))}else s.pop();
+  c.fillStyle="#102a43";c.fillRect(0,0,280,280);c.fillStyle="#ff5252";c.beginPath();c.arc(food[0]*20+10,food[1]*20+10,8,0,7);c.fill();s.forEach((p,i)=>{c.fillStyle=i?"#66bb6a":"#c5e1a5";c.fillRect(p[0]*20+1,p[1]*20+1,18,18)});info.textContent="ניקוד: "+score},190)}
+function g2048(){const{info,area,close}=open("2048");const grid=el("div","",area,"display:grid;grid-template-columns:repeat(4,66px);gap:6px;direction:ltr");let a=Array(16).fill(0),score=0;
+ const add=()=>{const f=a.map((v,i)=>v?-1:i).filter(i=>i>=0);if(f.length)a[f[Math.random()*f.length|0]]=Math.random()<.9?2:4};
+ const draw=()=>{grid.textContent="";a.forEach(v=>el("div",v||"",grid,"height:66px;line-height:66px;border-radius:8px;font-weight:bold;font-size:22px;background:"+(v?"hsl("+(50-Math.log2(v)*6)+",80%,"+(72-Math.log2(v)*4)+"%)":"#243b53")+";color:#111"));info.textContent="ניקוד: "+score+" · שיא "+best("2048",score)};
+ pad(([dx,dy])=>{const before=a.join();for(let l=0;l<4;l++){const idx=[0,1,2,3].map(k=>{const q=(dx>0||dy>0)?3-k:k;return dx?l*4+q:q*4+l});const v=idx.map(i=>a[i]).filter(Boolean);for(let i=0;i<v.length-1;i++)if(v[i]===v[i+1]){v[i]*=2;score+=v[i];v.splice(i+1,1)}idx.forEach((i,k)=>a[i]=v[k]||0)}if(a.join()!==before)add();draw()});close();add();add();draw()}
+function ttt(){const{info,area,close}=open("איקס עיגול");const grid=el("div","",area,"display:grid;grid-template-columns:repeat(3,84px);gap:6px;direction:ltr");const a=Array(9).fill("");let over=false;
+ const W=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]],win=m=>W.some(l=>l.every(i=>a[i]===m));
+ const cells=a.map((_,i)=>{const b=el("button","",grid,"height:84px;margin:0;font-size:40px;padding:0");b.onclick=()=>{if(over||a[i])return;put(i,"✕");if(end())return;
+  const free=a.map((v,k)=>v?-1:k).filter(k=>k>=0),finds=m=>free.find(k=>{a[k]=m;const w=win(m);a[k]="";return w});put(finds("◯")??(Math.random()<.8?finds("✕"):undefined)??(a[4]?free[Math.random()*free.length|0]:4),"◯");end()};return b});
+ const put=(i,m)=>{a[i]=m;cells[i].textContent=m};const end=()=>{if(win("✕"))info.textContent="ניצחת!";else if(win("◯"))info.textContent="המחשב ניצח";else if(a.every(Boolean))info.textContent="תיקו";else return false;return over=true};
+ info.textContent="אתה ✕";el("button","משחק חדש",ov,"background:#00897b").onclick=ttt;close()}
+function colors(){const{info,area,close}=open("🎨 זוכרים צבעים");const grid=el("div","",area,"display:grid;grid-template-columns:repeat(2,120px);gap:8px;direction:ltr");const seq=[];let at=0,lock=true;
+ const bs=["#e53935","#43a047","#1e88e5","#fdd835"].map((c,i)=>{const b=el("button","",grid,"height:100px;margin:0;opacity:.45;background:"+c);b.onclick=()=>{if(lock)return;flash(i);if(i!==seq[at]){lock=true;info.textContent="טעות! הגעת לשלב "+(seq.length-1)+" · שיא "+best("colors",seq.length-1);return}if(++at===seq.length){lock=true;setTimeout(next,700)}};return b});
+ const flash=i=>{bs[i].style.opacity=1;beep(330+i*110,.25);setTimeout(()=>bs[i].style.opacity=.45,320)};
+ const next=()=>{if(ov.style.display==="none")return;seq.push(Math.random()*4|0);at=0;info.textContent="שלב "+seq.length+": להסתכל";let k=0;stop();timer=setInterval(()=>{if(k<seq.length)flash(seq[k++]);else{stop();lock=false;info.textContent="שלב "+seq.length+": תורך"}},600)};
+ el("button","להתחיל מחדש",ov,"background:#00897b").onclick=colors;close();next()}
+for(const[id,i,t,f]of[["snakeapp","🐍","נחש",snake],["g2048app","🔢","2048",g2048],["tttapp","⭕","איקס עיגול",ttt],["colorapp","🎨","צבעים",colors]]){const b=el("button",t,home);b.id=id;b.dataset.i=i;b.onclick=()=>{$("close").onclick();f()}}
 })();
 </script>
 </body>
